@@ -18,6 +18,7 @@ import {
   getFileDisplayName,
   isImagePath,
   parseSiteFilePaths,
+  resolveEngineerPermissions,
   roundCurrency,
   SITE_STATUS_META,
   type CostEntryRecord,
@@ -84,11 +85,25 @@ async function SiteDetailContent({
     redirect("/login")
   }
 
-  const { data: profile } = await supabase
+  const { data: rawProfile, error: profileError } = await supabase
     .from("profiles")
-    .select("id, full_name, email, role, assigned_site_id, created_at")
+    .select(
+      "id, full_name, email, role, assigned_site_id, can_manage_costs, can_submit_reports, can_manage_daily_log, can_upload_files, can_manage_issues, can_update_progress, created_at"
+    )
     .eq("id", user.id)
     .maybeSingle()
+
+  let profile = rawProfile as ProfileRecord | null
+  let permissionsMigrated = !profileError
+  if (profileError) {
+    const { data: fallbackProfile } = await supabase
+      .from("profiles")
+      .select("id, full_name, email, role, assigned_site_id, created_at")
+      .eq("id", user.id)
+      .maybeSingle()
+    profile = fallbackProfile as ProfileRecord | null
+    permissionsMigrated = false
+  }
 
   const role =
     profile?.role ??
@@ -96,6 +111,10 @@ async function SiteDetailContent({
       ? user.user_metadata.role
       : "engineer")
   const isManager = role === "manager"
+  const permissions = resolveEngineerPermissions(
+    profile,
+    isManager || !permissionsMigrated
+  )
 
   // Enforce engineer permission: can only open their assigned site
   if (!isManager) {
@@ -156,10 +175,12 @@ async function SiteDetailContent({
     isManager
       ? supabase
           .from("profiles")
-          .select("id, full_name, email, role, assigned_site_id, created_at")
+          .select(
+            "id, full_name, email, role, assigned_site_id, can_manage_costs, can_submit_reports, can_manage_daily_log, can_upload_files, can_manage_issues, can_update_progress, created_at"
+          )
           .eq("role", "engineer")
           .order("full_name", { ascending: true })
-      : Promise.resolve({ data: [] as ProfileRecord[] }),
+      : Promise.resolve({ data: [] as ProfileRecord[], error: null }),
     isManager
       ? supabase
           .from("sites")
@@ -332,6 +353,16 @@ async function SiteDetailContent({
     ? "model"
     : normalizeTab(query.tab)
 
+  let resolvedEngineers = (engineersResult.data ?? []) as ProfileRecord[]
+  if (isManager && engineersResult.error) {
+    const { data: fallbackEngineers } = await supabase
+      .from("profiles")
+      .select("id, full_name, email, role, assigned_site_id, created_at")
+      .eq("role", "engineer")
+      .order("full_name", { ascending: true })
+    resolvedEngineers = (fallbackEngineers ?? []) as ProfileRecord[]
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -383,9 +414,10 @@ async function SiteDetailContent({
         workCostMigrationNotice={workCostMigrationNotice}
         openIssuesCount={openIssuesCount}
         isManager={isManager}
-        engineers={(engineersResult.data ?? []) as ProfileRecord[]}
+        permissions={permissions}
+        engineers={resolvedEngineers}
         sitesList={(sitesListResult.data ?? []) as SiteSummary[]}
-        currentUserProfile={(profile as ProfileRecord | null) ?? null}
+        currentUserProfile={profile}
         ifcSignedUrl={ifcSignedUrl}
         renderedAtMs={renderedAtMs}
         initialTab={initialTab}

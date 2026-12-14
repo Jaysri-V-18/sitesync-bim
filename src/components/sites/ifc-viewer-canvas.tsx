@@ -91,6 +91,8 @@ interface IfcViewerCanvasProps {
   modelName: string
   siteId: string
   currentUserId: string
+  canManageIssues?: boolean
+  canUploadFiles?: boolean
   issues: IssueWithDetails[]
   focusRequest?: BimFocusRequest | null
   isActiveTab?: boolean
@@ -266,6 +268,8 @@ export function IfcViewerCanvas({
   modelName,
   siteId,
   currentUserId,
+  canManageIssues = true,
+  canUploadFiles = true,
   issues,
   focusRequest = null,
   isActiveTab = true,
@@ -1253,15 +1257,21 @@ export function IfcViewerCanvas({
             </div>
 
               <div className="border-b border-border/70 px-4 py-3">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setCreateIssueOpen(true)}
-                  className="h-9 w-full gap-1.5 bg-safety text-safety-foreground hover:bg-safety/90"
-                >
-                  <Plus className="size-4" />
-                  <span>Create Issue</span>
-                </Button>
+                {canManageIssues ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setCreateIssueOpen(true)}
+                    className="h-9 w-full gap-1.5 bg-safety text-safety-foreground hover:bg-safety/90"
+                  >
+                    <Plus className="size-4" />
+                    <span>Create Issue</span>
+                  </Button>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    View-only BIM access (issue creation disabled)
+                  </p>
+                )}
               </div>
 
               <div className="flex-1 space-y-4 overflow-y-auto p-4 text-sm">
@@ -1394,13 +1404,14 @@ export function IfcViewerCanvas({
         )}
       </div>
 
-      {selectedElement && (
+      {selectedElement && canManageIssues && (
         <CreateIssueDialog
           siteId={siteId}
           currentUserId={currentUserId}
           open={createIssueOpen}
           onOpenChange={setCreateIssueOpen}
           onCreated={handleClearSelection}
+          canUploadFiles={canUploadFiles}
           ifcElement={{
             id: selectedElement.guid ?? String(selectedElement.localId),
             label: selectedElement.name,

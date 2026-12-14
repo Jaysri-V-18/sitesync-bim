@@ -41,6 +41,7 @@ interface DailyReportDialogProps {
   onOpenChange: (open: boolean) => void
   siteId: string
   currentUserId: string
+  canUploadFiles?: boolean
 }
 
 interface QueuedPhoto {
@@ -80,6 +81,7 @@ export function DailyReportDialog({
   onOpenChange,
   siteId,
   currentUserId,
+  canUploadFiles = true,
 }: DailyReportDialogProps) {
   const router = useRouter()
   const photoInputRef = React.useRef<HTMLInputElement>(null)
@@ -354,6 +356,12 @@ export function DailyReportDialog({
           {/* Optional Photos */}
           <div className="space-y-2">
             <Label>Site photos (optional)</Label>
+            {!canUploadFiles ? (
+              <p className="rounded-lg border border-border/70 bg-muted/25 px-3 py-2 text-xs text-muted-foreground">
+                Photo uploads disabled (requires Upload Photos &amp; Files permission).
+              </p>
+            ) : (
+            <>
             <input
               ref={cameraInputRef}
               type="file"
@@ -399,6 +407,8 @@ export function DailyReportDialog({
                 <span>Add Photos</span>
               </Button>
             </div>
+            </>
+            )}
 
             {photos.length > 0 && (
               <div className="grid grid-cols-3 gap-2 pt-1">

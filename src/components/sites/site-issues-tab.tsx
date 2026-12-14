@@ -44,6 +44,9 @@ import { cn } from "@/lib/utils"
 interface SiteIssuesTabProps {
   siteId: string
   currentUserId: string
+  isManager: boolean
+  canManageIssues: boolean
+  canUploadFiles: boolean
   issues: IssueWithDetails[]
   hasIfcModel: boolean
   onFocusElement: (ifcElementId: string) => void
@@ -58,6 +61,9 @@ type StatusFilter = "all" | IssueStatus
 export function SiteIssuesTab({
   siteId,
   currentUserId,
+  isManager,
+  canManageIssues,
+  canUploadFiles,
   issues,
   hasIfcModel,
   onFocusElement,
@@ -160,14 +166,20 @@ export function SiteIssuesTab({
           ))}
         </div>
 
-        <Button
-          type="button"
-          onClick={() => setCreateOpen(true)}
-          className="h-9 gap-1.5 self-start bg-safety text-safety-foreground hover:bg-safety/90 sm:self-auto"
-        >
-          <Plus className="size-4" />
-          <span>New Issue</span>
-        </Button>
+        {canManageIssues ? (
+          <Button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="h-9 gap-1.5 self-start bg-safety text-safety-foreground hover:bg-safety/90 sm:self-auto"
+          >
+            <Plus className="size-4" />
+            <span>New Issue</span>
+          </Button>
+        ) : (
+          <span className="text-xs text-muted-foreground">
+            You have view-only access to issues
+          </span>
+        )}
       </div>
 
       {/* Issues List */}
@@ -184,10 +196,12 @@ export function SiteIssuesTab({
             </CardTitle>
             <CardDescription className="max-w-md">
               {issues.length === 0
-                ? 'Click "New Issue" above or select an element in the 3D Model tab to report an issue.'
+                ? canManageIssues
+                  ? 'Click "New Issue" above or select an element in the 3D Model tab to report an issue.'
+                  : "Issues logged for this construction site will appear here."
                 : "Switch the status filter above to see other site issues."}
             </CardDescription>
-            {issues.length === 0 && (
+            {issues.length === 0 && canManageIssues && (
               <div className="pt-3">
                 <Button
                   type="button"
@@ -301,29 +315,42 @@ export function SiteIssuesTab({
                     onClick={(e) => e.stopPropagation()}
                     className="flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto sm:self-start"
                   >
-                    {isUpdating && (
-                      <Loader2 className="size-4 animate-spin text-safety" />
-                    )}
-                    <Select
-                      value={issue.status}
-                      onValueChange={(val) => handleStatusChange(issue, val)}
-                      disabled={isUpdating}
-                    >
-                      <SelectTrigger
-                        aria-label={`Status for ${issue.title}`}
-                        className={cn(
-                          "h-9 w-full text-xs font-medium sm:h-8 sm:w-36",
-                          statusMeta.className
+                    {canManageIssues &&
+                    (isManager || issue.created_by === currentUserId) ? (
+                      <>
+                        {isUpdating && (
+                          <Loader2 className="size-4 animate-spin text-safety" />
                         )}
-                      >
-                        <span className="truncate">{statusMeta.label}</span>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="open">Open</SelectItem>
-                        <SelectItem value="in_progress">In Progress</SelectItem>
-                        <SelectItem value="resolved">Resolved</SelectItem>
-                      </SelectContent>
-                    </Select>
+                        <Select
+                          value={issue.status}
+                          onValueChange={(val) =>
+                            handleStatusChange(issue, val)
+                          }
+                          disabled={isUpdating}
+                        >
+                          <SelectTrigger
+                            aria-label={`Status for ${issue.title}`}
+                            className={cn(
+                              "h-9 w-full text-xs font-medium sm:h-8 sm:w-36",
+                              statusMeta.className
+                            )}
+                          >
+                            <span className="truncate">{statusMeta.label}</span>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="open">Open</SelectItem>
+                            <SelectItem value="in_progress">
+                              In Progress
+                            </SelectItem>
+                            <SelectItem value="resolved">Resolved</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </>
+                    ) : (
+                      <Badge variant="outline" className={statusMeta.className}>
+                        {statusMeta.label}
+                      </Badge>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -338,6 +365,7 @@ export function SiteIssuesTab({
         open={createOpen}
         onOpenChange={setCreateOpen}
         ifcElement={null}
+        canUploadFiles={canUploadFiles}
       />
 
       <PhotoLightbox

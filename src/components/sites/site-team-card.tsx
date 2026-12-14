@@ -28,7 +28,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import type { ProfileRecord, SiteSummary } from "@/lib/sitesync"
+import {
+  getEnabledPermissionBadges,
+  hasAllEngineerPermissions,
+  resolveEngineerPermissions,
+  type ProfileRecord,
+  type SiteSummary,
+} from "@/lib/sitesync"
 import { createClient } from "@/lib/supabase/client"
 
 interface SiteTeamCardProps {
@@ -266,24 +272,58 @@ export function SiteTeamCard({
           <ul className="divide-y divide-border/70">
             {assignedEngineers.map((engineer) => {
               const isRemoving = pendingUserId === engineer.id
+              const perms = resolveEngineerPermissions(engineer)
+              const fullAccess = hasAllEngineerPermissions(perms)
+              const permBadges = getEnabledPermissionBadges(perms)
+
               return (
                 <li
                   key={engineer.id}
-                  className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
                     <Avatar size="default" className="size-9 shrink-0">
                       <AvatarFallback className="bg-navy text-xs font-semibold text-navy-foreground dark:bg-safety dark:text-safety-foreground">
                         {getInitials(engineer.full_name, engineer.email)}
                       </AvatarFallback>
                     </Avatar>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {engineer.full_name || "Site Engineer"}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {engineer.email || "Assigned Site Engineer"}
-                      </p>
+                    <div className="min-w-0 space-y-1">
+                      <div>
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {engineer.full_name || "Site Engineer"}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {engineer.email || "Assigned Site Engineer"}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {fullAccess ? (
+                          <Badge
+                            variant="outline"
+                            className="border-emerald-500/35 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-400"
+                          >
+                            Full access
+                          </Badge>
+                        ) : permBadges.length === 0 ? (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] text-muted-foreground"
+                          >
+                            View only
+                          </Badge>
+                        ) : (
+                          permBadges.map((label) => (
+                            <Badge
+                              key={label}
+                              variant="outline"
+                              className="border-safety/30 bg-safety/10 text-[10px] text-safety"
+                            >
+                              {label}
+                            </Badge>
+                          ))
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -294,7 +334,7 @@ export function SiteTeamCard({
                       size="sm"
                       disabled={pendingUserId !== null}
                       onClick={() => handleRemove(engineer)}
-                      className="shrink-0 gap-1.5 text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+                      className="shrink-0 self-end gap-1.5 text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive sm:self-auto"
                     >
                       {isRemoving ? (
                         <Loader2 className="size-3.5 animate-spin" />

@@ -12,7 +12,24 @@ export type CostCategory =
 
 export type UserRole = "manager" | "engineer"
 
-export interface ProfileRecord {
+export type EngineerPermissionKey =
+  | "can_manage_costs"
+  | "can_submit_reports"
+  | "can_manage_daily_log"
+  | "can_upload_files"
+  | "can_manage_issues"
+  | "can_update_progress"
+
+export interface EngineerPermissions {
+  can_manage_costs: boolean
+  can_submit_reports: boolean
+  can_manage_daily_log: boolean
+  can_upload_files: boolean
+  can_manage_issues: boolean
+  can_update_progress: boolean
+}
+
+export interface ProfileRecord extends Partial<EngineerPermissions> {
   id: string
   full_name: string
   email: string
@@ -499,6 +516,138 @@ export function getLast7DaysCalendarWindow(referenceMs: number): {
 
 export function getTodayIsoDate(): string {
   return toLocalIsoDate(new Date())
+}
+
+export const ENGINEER_PERMISSION_META: {
+  key: EngineerPermissionKey
+  label: string
+  shortLabel: string
+  description: string
+}[] = [
+  {
+    key: "can_manage_costs",
+    label: "Manage Costs",
+    shortLabel: "Costs",
+    description: "Add, edit, and delete own cost entries",
+  },
+  {
+    key: "can_submit_reports",
+    label: "Submit Daily Reports",
+    shortLabel: "Reports",
+    description: "Submit structured daily reports",
+  },
+  {
+    key: "can_manage_daily_log",
+    label: "Daily Work Log",
+    shortLabel: "Daily Log",
+    description: "Log, edit, and delete own daily work tasks",
+  },
+  {
+    key: "can_upload_files",
+    label: "Upload Photos & Files",
+    shortLabel: "Files",
+    description: "Upload site photos and engineering documents",
+  },
+  {
+    key: "can_manage_issues",
+    label: "Manage Issues",
+    shortLabel: "Issues",
+    description: "Create, edit, and delete own field & BIM issues",
+  },
+  {
+    key: "can_update_progress",
+    label: "Update Progress %",
+    shortLabel: "Progress",
+    description: "Update site completion percentage",
+  },
+]
+
+export const ALL_PERMISSIONS_OFF: EngineerPermissions = {
+  can_manage_costs: false,
+  can_submit_reports: false,
+  can_manage_daily_log: false,
+  can_upload_files: false,
+  can_manage_issues: false,
+  can_update_progress: false,
+}
+
+export const ALL_PERMISSIONS_ON: EngineerPermissions = {
+  can_manage_costs: true,
+  can_submit_reports: true,
+  can_manage_daily_log: true,
+  can_upload_files: true,
+  can_manage_issues: true,
+  can_update_progress: true,
+}
+
+export const ENGINEER_PERMISSION_PRESETS: {
+  id: string
+  label: string
+  permissions: EngineerPermissions
+}[] = [
+  {
+    id: "cost",
+    label: "Cost engineer",
+    permissions: {
+      ...ALL_PERMISSIONS_OFF,
+      can_manage_costs: true,
+    },
+  },
+  {
+    id: "reporting",
+    label: "Reporting engineer",
+    permissions: {
+      ...ALL_PERMISSIONS_OFF,
+      can_submit_reports: true,
+      can_manage_daily_log: true,
+      can_upload_files: true,
+    },
+  },
+  {
+    id: "full",
+    label: "Full site engineer",
+    permissions: ALL_PERMISSIONS_ON,
+  },
+  {
+    id: "view",
+    label: "View only",
+    permissions: ALL_PERMISSIONS_OFF,
+  },
+]
+
+export function resolveEngineerPermissions(
+  profile?: Partial<ProfileRecord> | null,
+  isManager = false
+): EngineerPermissions {
+  if (isManager || profile?.role === "manager") {
+    return { ...ALL_PERMISSIONS_ON }
+  }
+  return {
+    can_manage_costs: Boolean(profile?.can_manage_costs),
+    can_submit_reports: Boolean(profile?.can_submit_reports),
+    can_manage_daily_log: Boolean(profile?.can_manage_daily_log),
+    can_upload_files: Boolean(profile?.can_upload_files),
+    can_manage_issues: Boolean(profile?.can_manage_issues),
+    can_update_progress: Boolean(profile?.can_update_progress),
+  }
+}
+
+export function hasAllEngineerPermissions(perms: EngineerPermissions): boolean {
+  return ENGINEER_PERMISSION_META.every((item) => perms[item.key])
+}
+
+export function getEnabledPermissionBadges(
+  perms: EngineerPermissions
+): string[] {
+  return ENGINEER_PERMISSION_META.filter((item) => perms[item.key]).map(
+    (item) => item.shortLabel
+  )
+}
+
+export function formatPermissionSummary(perms: EngineerPermissions): string {
+  const enabled = getEnabledPermissionBadges(perms)
+  if (enabled.length === 0) return "View only"
+  return `Can edit: ${enabled.join(", ")}`
 }
 
 export function parseDailyReportData(raw: unknown): DailyReportData | null {

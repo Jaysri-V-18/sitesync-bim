@@ -73,6 +73,7 @@ interface SiteCostsTabProps {
   initialBudget: number
   currentUserId: string
   isManager: boolean
+  canManageCosts: boolean
   costs: CostEntryWithAuthor[]
   migrationNotice?: string | null
 }
@@ -110,6 +111,7 @@ export function SiteCostsTab({
   initialBudget,
   currentUserId,
   isManager,
+  canManageCosts,
   costs,
   migrationNotice = null,
 }: SiteCostsTabProps) {
@@ -628,11 +630,18 @@ export function SiteCostsTab({
               Add Cost Entry
             </CardTitle>
             <CardDescription>
-              Log labour, material, equipment, subcontractor, or site expenses in INR (₹).
+              {canManageCosts
+                ? "Log labour, material, equipment, subcontractor, or site expenses in INR (₹)."
+                : "You have view-only access to costs."}
             </CardDescription>
           </CardHeader>
 
           <CardContent className="pt-5">
+            {!canManageCosts ? (
+              <div className="rounded-lg border border-dashed border-border bg-muted/20 p-4 text-xs text-muted-foreground">
+                You have view-only access to costs. Ask your manager to enable the <strong className="text-foreground">Manage Costs</strong> permission if you need to add or edit cost entries.
+              </div>
+            ) : (
             <form onSubmit={handleAddCost} className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
@@ -759,6 +768,7 @@ export function SiteCostsTab({
                 )}
               </Button>
             </form>
+            )}
           </CardContent>
         </Card>
 
@@ -1046,7 +1056,8 @@ export function SiteCostsTab({
                     COST_CATEGORY_META[entry.category] ??
                     COST_CATEGORY_META.other
                   const canModify =
-                    isManager || entry.created_by === currentUserId
+                    canManageCosts &&
+                    (isManager || entry.created_by === currentUserId)
                   const isDeleting = deletingId === entry.id
 
                   return (

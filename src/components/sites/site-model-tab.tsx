@@ -47,6 +47,8 @@ interface SiteModelTabProps {
   ifcFileUrl: string | null
   ifcSignedUrl: string | null
   isManager: boolean
+  canManageIssues?: boolean
+  canUploadFiles?: boolean
   issues: IssueWithDetails[]
   focusRequest?: BimFocusRequest | null
   isActiveTab?: boolean
@@ -67,6 +69,8 @@ export function SiteModelTab({
   ifcFileUrl,
   ifcSignedUrl,
   isManager,
+  canManageIssues = true,
+  canUploadFiles = true,
   issues,
   focusRequest = null,
   isActiveTab = true,
@@ -202,6 +206,8 @@ export function SiteModelTab({
           modelName={siteName}
           siteId={siteId}
           currentUserId={currentUserId}
+          canManageIssues={canManageIssues}
+          canUploadFiles={canUploadFiles}
           issues={issues}
           focusRequest={focusRequest}
           isActiveTab={isActiveTab}

@@ -41,6 +41,7 @@ interface SiteOverviewTabProps {
   openIssuesCount: number
   updatesCount: number
   isManager: boolean
+  canUpdateProgress: boolean
   engineers: ProfileRecord[]
   sitesList: SiteSummary[]
   currentUserProfile: ProfileRecord | null
@@ -84,6 +85,7 @@ export function SiteOverviewTab({
   openIssuesCount,
   updatesCount,
   isManager,
+  canUpdateProgress,
   engineers,
   sitesList,
   currentUserProfile,
@@ -221,7 +223,9 @@ export function SiteOverviewTab({
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Completion Progress</CardTitle>
             <CardDescription>
-              Managers and assigned engineers can update progress
+              {canUpdateProgress
+                ? "Adjust and save site completion percentage"
+                : "You have view-only access to site progress"}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -240,96 +244,104 @@ export function SiteOverviewTab({
                 className="w-full [&_[data-slot=progress-track]]:h-2.5"
               />
 
-              <div className="space-y-2 pt-1">
-                <div className="flex items-center justify-between gap-3">
-                  <Label htmlFor="progress-range" className="text-xs">
-                    Adjust completion
-                  </Label>
-                  <div className="flex items-center gap-1">
-                    <Input
-                      id="progress-number"
-                      type="number"
+              {canUpdateProgress ? (
+                <>
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between gap-3">
+                      <Label htmlFor="progress-range" className="text-xs">
+                        Adjust completion
+                      </Label>
+                      <div className="flex items-center gap-1">
+                        <Input
+                          id="progress-number"
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={progressValue}
+                          onChange={(e) => {
+                            setSavedNotice(false)
+                            const next = Number(e.target.value)
+                            setProgressValue(
+                              Number.isNaN(next)
+                                ? 0
+                                : Math.min(100, Math.max(0, next))
+                            )
+                          }}
+                          className="h-8 w-16 text-right tabular-nums"
+                        />
+                        <span className="text-xs text-muted-foreground">%</span>
+                      </div>
+                    </div>
+
+                    <input
+                      id="progress-range"
+                      type="range"
                       min={0}
                       max={100}
                       value={progressValue}
                       onChange={(e) => {
                         setSavedNotice(false)
-                        const next = Number(e.target.value)
-                        setProgressValue(
-                          Number.isNaN(next)
-                            ? 0
-                            : Math.min(100, Math.max(0, next))
-                        )
+                        setProgressValue(Number(e.target.value))
                       }}
-                      className="h-8 w-16 text-right tabular-nums"
+                      aria-label="Site completion percentage"
+                      className="h-2 w-full cursor-pointer accent-safety"
                     />
-                    <span className="text-xs text-muted-foreground">%</span>
+
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {[25, 50, 75, 100].map((preset) => (
+                        <Button
+                          key={preset}
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          onClick={() => {
+                            setSavedNotice(false)
+                            setProgressValue(preset)
+                          }}
+                        >
+                          {preset}%
+                        </Button>
+                      ))}
+                    </div>
                   </div>
-                </div>
 
-                <input
-                  id="progress-range"
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={progressValue}
-                  onChange={(e) => {
-                    setSavedNotice(false)
-                    setProgressValue(Number(e.target.value))
-                  }}
-                  aria-label="Site completion percentage"
-                  className="h-2 w-full cursor-pointer accent-safety"
-                />
-
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {[25, 50, 75, 100].map((preset) => (
-                    <Button
-                      key={preset}
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      onClick={() => {
-                        setSavedNotice(false)
-                        setProgressValue(preset)
-                      }}
+                  {error && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
                     >
-                      {preset}%
-                    </Button>
-                  ))}
-                </div>
-              </div>
+                      <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                      <span>{error}</span>
+                    </div>
+                  )}
 
-              {error && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-                >
-                  <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
-                  <span>{error}</span>
-                </div>
+                  {savedNotice && (
+                    <div className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                      <Check className="size-3.5" />
+                      Progress saved to Supabase
+                    </div>
+                  )}
+
+                  <Button
+                    type="submit"
+                    disabled={saving || !isDirty}
+                    className="h-10 w-full bg-navy text-navy-foreground hover:bg-navy/90 dark:bg-safety dark:text-safety-foreground dark:hover:bg-safety/90"
+                  >
+                    {saving ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      "Save Progress"
+                    )}
+                  </Button>
+                </>
+              ) : (
+                <p className="rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                  You have view-only access to site progress. Contact your manager if you need permission to update progress.
+                </p>
               )}
-
-              {savedNotice && (
-                <div className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                  <Check className="size-3.5" />
-                  Progress saved to Supabase
-                </div>
-              )}
-
-              <Button
-                type="submit"
-                disabled={saving || !isDirty}
-                className="h-10 w-full bg-navy text-navy-foreground hover:bg-navy/90 dark:bg-safety dark:text-safety-foreground dark:hover:bg-safety/90"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" />
-                    Saving...
-                  </>
-                ) : (
-                  "Save Progress"
-                )}
-              </Button>
             </form>
           </CardContent>
         </Card>

@@ -45,6 +45,7 @@ interface CreateIssueDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   ifcElement?: LinkedBimElement | null
+  canUploadFiles?: boolean
   onCreated?: () => void
 }
 
@@ -62,6 +63,7 @@ export function CreateIssueDialog({
   open,
   onOpenChange,
   ifcElement,
+  canUploadFiles = true,
   onCreated,
 }: CreateIssueDialogProps) {
   const router = useRouter()
@@ -274,6 +276,12 @@ export function CreateIssueDialog({
 
           <div className="space-y-2">
             <Label>Photo attachment (optional)</Label>
+            {!canUploadFiles ? (
+              <p className="rounded-lg border border-border/70 bg-muted/25 px-3 py-2 text-xs text-muted-foreground">
+                Photo uploads disabled (requires Upload Photos &amp; Files permission).
+              </p>
+            ) : (
+            <>
             <input
               ref={cameraInputRef}
               type="file"
@@ -334,6 +342,8 @@ export function CreateIssueDialog({
                   <span>Choose Photo</span>
                 </Button>
               </div>
+            )}
+            </>
             )}
           </div>
 

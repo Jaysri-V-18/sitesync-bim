@@ -21,7 +21,7 @@ function TeamSkeleton() {
         </CardHeader>
         <CardContent className="space-y-3">
           {Array.from({ length: 4 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-12 w-full" />
+            <Skeleton key={idx} className="h-24 w-full" />
           ))}
         </CardContent>
       </Card>
@@ -62,13 +62,32 @@ async function TeamContent() {
   const [profilesResult, sitesResult] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, full_name, email, role, assigned_site_id, created_at")
+      .select(
+        "id, full_name, email, role, assigned_site_id, can_manage_costs, can_submit_reports, can_manage_daily_log, can_upload_files, can_manage_issues, can_update_progress, created_at"
+      )
       .order("created_at", { ascending: true }),
     supabase.from("sites").select("id, name").order("name", { ascending: true }),
   ])
 
-  const queryError =
-    profilesResult.error?.message ?? sitesResult.error?.message ?? null
+  let profiles = (profilesResult.data ?? []) as ProfileRecord[]
+  let profilesError = profilesResult.error?.message ?? null
+  let migrationNotice: string | null = null
+
+  if (profilesResult.error) {
+    const fallbackProfiles = await supabase
+      .from("profiles")
+      .select("id, full_name, email, role, assigned_site_id, created_at")
+      .order("created_at", { ascending: true })
+
+    if (!fallbackProfiles.error) {
+      profiles = (fallbackProfiles.data ?? []) as ProfileRecord[]
+      profilesError = null
+      migrationNotice =
+        "Run supabase/permissions-migration.sql in your Supabase SQL Editor to enable per-engineer permission columns and RLS enforcement."
+    }
+  }
+
+  const queryError = profilesError ?? sitesResult.error?.message ?? null
 
   if (queryError) {
     return (
@@ -79,7 +98,6 @@ async function TeamContent() {
     )
   }
 
-  const profiles = (profilesResult.data ?? []) as ProfileRecord[]
   const sites = (sitesResult.data ?? []) as SiteSummary[]
 
   return (
@@ -87,6 +105,7 @@ async function TeamContent() {
       initialProfiles={profiles}
       sites={sites}
       currentUserId={user.id}
+      migrationNotice={migrationNotice}
     />
   )
 }

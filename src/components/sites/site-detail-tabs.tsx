@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type {
   CostEntryWithAuthor,
   DailyTaskWithAuthor,
+  EngineerPermissions,
   IssueWithDetails,
   ProfileRecord,
   SiteRecord,
@@ -46,6 +47,7 @@ interface SiteDetailTabsProps {
   workCostMigrationNotice?: string | null
   openIssuesCount: number
   isManager: boolean
+  permissions: EngineerPermissions
   engineers: ProfileRecord[]
   sitesList: SiteSummary[]
   currentUserProfile: ProfileRecord | null
@@ -68,6 +70,7 @@ export function SiteDetailTabs({
   workCostMigrationNotice = null,
   openIssuesCount,
   isManager,
+  permissions,
   engineers,
   sitesList,
   currentUserProfile,
@@ -178,6 +181,7 @@ export function SiteDetailTabs({
           openIssuesCount={openIssuesCount}
           updatesCount={updates.length}
           isManager={isManager}
+          canUpdateProgress={permissions.can_update_progress}
           engineers={engineers}
           sitesList={sitesList}
           currentUserProfile={currentUserProfile}
@@ -190,6 +194,7 @@ export function SiteDetailTabs({
           siteId={site.id}
           currentUserId={currentUserId}
           isManager={isManager}
+          canManageDailyLog={permissions.can_manage_daily_log}
           tasks={dailyTasks}
           costs={costEntries}
           migrationNotice={workCostMigrationNotice}
@@ -202,6 +207,7 @@ export function SiteDetailTabs({
           initialBudget={Number(site.budget ?? 0)}
           currentUserId={currentUserId}
           isManager={isManager}
+          canManageCosts={permissions.can_manage_costs}
           costs={costEntries}
           migrationNotice={workCostMigrationNotice}
         />
@@ -211,6 +217,8 @@ export function SiteDetailTabs({
         <SiteUpdatesTab
           siteId={site.id}
           currentUserId={currentUserId}
+          canSubmitReports={permissions.can_submit_reports}
+          canUploadFiles={permissions.can_upload_files}
           updates={updates}
         />
       </TabsContent>
@@ -219,6 +227,9 @@ export function SiteDetailTabs({
         <SiteIssuesTab
           siteId={site.id}
           currentUserId={currentUserId}
+          isManager={isManager}
+          canManageIssues={permissions.can_manage_issues}
+          canUploadFiles={permissions.can_upload_files}
           issues={issues}
           hasIfcModel={Boolean(ifcSignedUrl)}
           onFocusElement={handleFocusElement}
@@ -234,6 +245,8 @@ export function SiteDetailTabs({
             ifcFileUrl={site.ifc_file_url}
             ifcSignedUrl={ifcSignedUrl}
             isManager={isManager}
+            canManageIssues={permissions.can_manage_issues}
+            canUploadFiles={permissions.can_upload_files}
             issues={issues}
             focusRequest={focusRequest}
             isActiveTab={activeTab === "model"}

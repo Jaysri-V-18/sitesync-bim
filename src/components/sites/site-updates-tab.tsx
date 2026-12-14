@@ -63,6 +63,8 @@ interface QueuedFile {
 interface SiteUpdatesTabProps {
   siteId: string
   currentUserId: string
+  canSubmitReports: boolean
+  canUploadFiles: boolean
   updates: SiteUpdateWithFiles[]
 }
 
@@ -87,13 +89,28 @@ function sanitizeFileName(name: string): string {
 export function SiteUpdatesTab({
   siteId,
   currentUserId,
+  canSubmitReports,
+  canUploadFiles,
   updates,
 }: SiteUpdatesTabProps) {
   const router = useRouter()
   const fileInputRef = React.useRef<HTMLInputElement>(null)
   const cameraInputRef = React.useRef<HTMLInputElement>(null)
 
-  const [type, setType] = React.useState<SiteUpdateType>("photo")
+  const availableTypes = React.useMemo(
+    () =>
+      UPDATE_TYPES.filter((opt) =>
+        opt.value === "report" ? canSubmitReports : canUploadFiles
+      ),
+    [canSubmitReports, canUploadFiles]
+  )
+
+  const [type, setType] = React.useState<SiteUpdateType>(
+    canUploadFiles ? "photo" : "report"
+  )
+  const activeType = availableTypes.some((o) => o.value === type)
+    ? type
+    : (availableTypes[0]?.value ?? "photo")
   const [title, setTitle] = React.useState("")
   const [description, setDescription] = React.useState("")
   const [queuedFiles, setQueuedFiles] = React.useState<QueuedFile[]>([])
@@ -252,7 +269,7 @@ export function SiteUpdatesTab({
         .insert({
           site_id: siteId,
           author_id: currentUserId,
-          type,
+          type: activeType,
           title: title.trim(),
           description: description.trim() || null,
           file_url: serializedFileUrl,
@@ -297,19 +314,35 @@ export function SiteUpdatesTab({
             Post Field Update
           </CardTitle>
           <CardDescription>
-            Upload site progress photos, daily reports, or engineering documents
+            {availableTypes.length > 0
+              ? "Upload site progress photos, daily reports, or engineering documents"
+              : "You have view-only access to updates and file uploads"}
           </CardDescription>
         </CardHeader>
 
         <CardContent className="pt-5">
+          {availableTypes.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-border bg-muted/20 p-4 text-xs text-muted-foreground">
+              You have view-only access to field updates and uploads. Ask your manager to enable <strong className="text-foreground">Upload Photos &amp; Files</strong> or <strong className="text-foreground">Submit Daily Reports</strong> on the Team page.
+            </div>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Update Type Selector */}
             <div className="space-y-1.5">
               <Label>Update type</Label>
-              <div className="grid grid-cols-3 gap-2">
-                {UPDATE_TYPES.map((option) => {
+              <div
+                className={cn(
+                  "grid gap-2",
+                  availableTypes.length === 1
+                    ? "grid-cols-1"
+                    : availableTypes.length === 2
+                      ? "grid-cols-2"
+                      : "grid-cols-3"
+                )}
+              >
+                {availableTypes.map((option) => {
                   const Icon = option.icon
-                  const selected = type === option.value
+                  const selected = activeType === option.value
                   return (
                     <button
                       key={option.value}
@@ -363,6 +396,7 @@ export function SiteUpdatesTab({
             </div>
 
             {/* Drag & Drop + Mobile Camera Inputs */}
+            {canUploadFiles ? (
             <div className="space-y-2.5">
               <Label>Photos &amp; Documents</Label>
 
@@ -443,6 +477,11 @@ export function SiteUpdatesTab({
                 </p>
               </div>
             </div>
+            ) : (
+              <p className="rounded-lg border border-border/70 bg-muted/25 px-3 py-2 text-xs text-muted-foreground">
+                File attachments disabled (view-only access to photo &amp; document uploads).
+              </p>
+            )}
 
             {/* Queued Files Preview */}
             {queuedFiles.length > 0 && (
@@ -532,6 +571,7 @@ export function SiteUpdatesTab({
               )}
             </Button>
           </form>
+          )}
         </CardContent>
       </Card>
 
@@ -546,15 +586,21 @@ export function SiteUpdatesTab({
               {updates.length} {updates.length === 1 ? "entry" : "entries"}
             </span>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setDailyReportOpen(true)}
-            className="gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90 dark:bg-safety dark:text-safety-foreground dark:hover:bg-safety/90"
-          >
-            <ClipboardCheck className="size-4" />
-            <span>New Daily Report</span>
-          </Button>
+          {canSubmitReports ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setDailyReportOpen(true)}
+              className="gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90 dark:bg-safety dark:text-safety-foreground dark:hover:bg-safety/90"
+            >
+              <ClipboardCheck className="size-4" />
+              <span>New Daily Report</span>
+            </Button>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              View-only access for daily reports
+            </span>
+          )}
         </div>
 
         {updates.length === 0 ? (
@@ -565,19 +611,23 @@ export function SiteUpdatesTab({
               </div>
               <CardTitle className="text-base">No site updates yet</CardTitle>
               <CardDescription className="max-w-sm">
-                Use the form to upload progress photos from your camera or attach daily site reports.
+                {canUploadFiles || canSubmitReports
+                  ? "Use the form to upload progress photos from your camera or attach daily site reports."
+                  : "Updates, photos, and daily reports submitted for this site will appear here."}
               </CardDescription>
-              <div className="pt-3">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setDailyReportOpen(true)}
-                  className="gap-1.5 bg-safety text-safety-foreground hover:bg-safety/90"
-                >
-                  <ClipboardCheck className="size-4" />
-                  <span>New Daily Report</span>
-                </Button>
-              </div>
+              {canSubmitReports && (
+                <div className="pt-3">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setDailyReportOpen(true)}
+                    className="gap-1.5 bg-safety text-safety-foreground hover:bg-safety/90"
+                  >
+                    <ClipboardCheck className="size-4" />
+                    <span>New Daily Report</span>
+                  </Button>
+                </div>
+              )}
             </CardHeader>
           </Card>
         ) : (
@@ -768,6 +818,7 @@ export function SiteUpdatesTab({
         onOpenChange={setDailyReportOpen}
         siteId={siteId}
         currentUserId={currentUserId}
+        canUploadFiles={canUploadFiles}
       />
     </div>
   )

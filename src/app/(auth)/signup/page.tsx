@@ -5,9 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   AlertCircle,
-  Building2,
   CheckCircle2,
-  HardHat,
   Loader2,
 } from "lucide-react"
 import { AuthShell } from "@/components/auth-shell"
@@ -15,36 +13,12 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { createClient } from "@/lib/supabase/client"
-import { cn } from "@/lib/utils"
-
-type UserRole = "manager" | "engineer"
-
-const ROLE_OPTIONS: {
-  value: UserRole
-  label: string
-  description: string
-  icon: React.ComponentType<{ className?: string }>
-}[] = [
-  {
-    value: "manager",
-    label: "Manager",
-    description: "Full access across all sites, reports, and BIM models",
-    icon: Building2,
-  },
-  {
-    value: "engineer",
-    label: "Site Engineer",
-    description: "Upload photos, logs, and issues for your assigned site",
-    icon: HardHat,
-  },
-]
 
 export default function SignupPage() {
   const router = useRouter()
   const [fullName, setFullName] = React.useState("")
   const [email, setEmail] = React.useState("")
   const [password, setPassword] = React.useState("")
-  const [role, setRole] = React.useState<UserRole>("engineer")
   const [error, setError] = React.useState<string | null>(null)
   const [confirmationSent, setConfirmationSent] = React.useState(false)
   const [loading, setLoading] = React.useState(false)
@@ -62,7 +36,6 @@ export default function SignupPage() {
         options: {
           data: {
             full_name: fullName.trim(),
-            role,
           },
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
@@ -90,7 +63,7 @@ export default function SignupPage() {
   return (
     <AuthShell
       title="Create your SiteSync account"
-      subtitle="Choose a demo role to test manager or site engineer permissions"
+      subtitle="New accounts start as site engineers until your manager assigns a site and permissions"
     >
       {confirmationSent ? (
         <div className="space-y-4 text-center">
@@ -169,46 +142,6 @@ export default function SignupPage() {
               onChange={(e) => setPassword(e.target.value)}
               className="h-9"
             />
-          </div>
-
-          <div className="space-y-2">
-            <Label>Role (Demo selector)</Label>
-            <div className="grid grid-cols-2 gap-2.5">
-              {ROLE_OPTIONS.map((option) => {
-                const Icon = option.icon
-                const selected = role === option.value
-
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setRole(option.value)}
-                    aria-pressed={selected}
-                    className={cn(
-                      "flex flex-col items-start gap-1.5 rounded-lg border p-3 text-left transition-colors",
-                      selected
-                        ? "border-safety bg-safety/10 text-foreground ring-1 ring-safety/40"
-                        : "border-border bg-background/60 text-muted-foreground hover:bg-accent hover:text-foreground"
-                    )}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <Icon
-                        className={cn(
-                          "size-4",
-                          selected ? "text-safety" : "text-muted-foreground"
-                        )}
-                      />
-                      <span className="text-sm font-medium text-foreground">
-                        {option.label}
-                      </span>
-                    </div>
-                    <span className="text-[11px] leading-snug text-muted-foreground">
-                      {option.description}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
           </div>
 
           <Button

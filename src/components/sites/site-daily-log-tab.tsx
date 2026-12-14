@@ -60,6 +60,7 @@ interface SiteDailyLogTabProps {
   siteId: string
   currentUserId: string
   isManager: boolean
+  canManageDailyLog: boolean
   tasks: DailyTaskWithAuthor[]
   costs: CostEntryWithAuthor[]
   migrationNotice?: string | null
@@ -76,6 +77,7 @@ export function SiteDailyLogTab({
   siteId,
   currentUserId,
   isManager,
+  canManageDailyLog,
   tasks,
   costs,
   migrationNotice = null,
@@ -288,7 +290,7 @@ export function SiteDailyLogTab({
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Add Daily Task Form */}
+        {/* Add Daily Task Form (or View-Only Note) */}
         <Card className="lg:col-span-5 lg:self-start">
           <CardHeader className="border-b border-border/70 pb-4">
             <CardTitle className="flex items-center gap-2 text-base">
@@ -296,11 +298,18 @@ export function SiteDailyLogTab({
               Log Daily Work
             </CardTitle>
             <CardDescription>
-              Record completed or ongoing work items for any site day.
+              {canManageDailyLog
+                ? "Record completed or ongoing work items for any site day."
+                : "You have view-only access to the daily work log."}
             </CardDescription>
           </CardHeader>
 
           <CardContent className="pt-5">
+            {!canManageDailyLog ? (
+              <div className="rounded-lg border border-dashed border-border bg-muted/20 p-4 text-xs text-muted-foreground">
+                You have view-only access to daily work logs. Ask your manager to enable the <strong className="text-foreground">Daily Work Log</strong> permission on the Team page if you need to add or edit tasks.
+              </div>
+            ) : (
             <form onSubmit={handleAddTask} className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
@@ -414,6 +423,7 @@ export function SiteDailyLogTab({
                 )}
               </Button>
             </form>
+            )}
           </CardContent>
         </Card>
 
@@ -487,7 +497,8 @@ export function SiteDailyLogTab({
                             DAILY_TASK_STATUS_META[task.status] ??
                             DAILY_TASK_STATUS_META.completed
                           const canModify =
-                            isManager || task.created_by === currentUserId
+                            canManageDailyLog &&
+                            (isManager || task.created_by === currentUserId)
                           const isDeleting = deletingId === task.id
 
                           return (
