@@ -14,6 +14,7 @@ import {
   UserCheck,
 } from "lucide-react"
 import { toast } from "sonner"
+import { InfoTooltip } from "@/components/info-tooltip"
 import { SiteTeamCard } from "@/components/sites/site-team-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -221,7 +222,13 @@ export function SiteOverviewTab({
         {/* Editable Progress */}
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Completion Progress</CardTitle>
+            <CardTitle className="flex items-center gap-1.5 text-base">
+              <span>Completion Progress</span>
+              <InfoTooltip
+                label="What is Completion Progress?"
+                text="Overall completion percentage (0% to 100%) for this site. Every saved change is recorded for progress charts."
+              />
+            </CardTitle>
             <CardDescription>
               {canUpdateProgress
                 ? "Adjust and save site completion percentage"

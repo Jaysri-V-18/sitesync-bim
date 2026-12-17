@@ -24,6 +24,7 @@ import {
   YAxis,
 } from "recharts"
 import { toast } from "sonner"
+import { InfoTooltip } from "@/components/info-tooltip"
 import { exportWeeklySiteSummaryPdf } from "@/lib/export-weekly-pdf"
 import {
   formatInr,
@@ -519,7 +520,13 @@ export function ReportsDashboard({
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between text-xs">
-              <span>Open Critical Issues</span>
+              <span className="inline-flex items-center gap-1">
+                <span>Open Critical Issues</span>
+                <InfoTooltip
+                  label="What is a Critical issue?"
+                  text="Urgent safety, structural, or schedule-blocking issues that require immediate manager attention."
+                />
+              </span>
               <AlertTriangle className="size-4 text-red-500" />
             </CardDescription>
             <CardTitle className="text-2xl font-bold text-red-600 dark:text-red-400">
@@ -537,8 +544,12 @@ export function ReportsDashboard({
         {/* Chart 1: Progress Over Time */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">
-              Progress Over Time (%)
+            <CardTitle className="flex items-center gap-1.5 text-base">
+              <span>Progress Over Time (%)</span>
+              <InfoTooltip
+                label="What is Progress?"
+                text="Each site's completion percentage (0% to 100%) tracked over time whenever progress is saved."
+              />
             </CardTitle>
             <CardDescription>
               Historical site completion percentage recorded across updates
@@ -572,8 +583,9 @@ export function ReportsDashboard({
                   </LineChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                  No progress history data available yet.
+                <div className="flex h-full items-center justify-center px-4 text-center text-sm text-muted-foreground">
+                  No progress history yet. Update a site&apos;s completion percentage
+                  on its Overview tab to start tracking trends.
                 </div>
               )}
             </div>
@@ -789,7 +801,8 @@ export function ReportsDashboard({
         <CardContent>
           {dailyReports.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              No daily reports found for the selected filter yet.
+              No daily reports yet. Engineers can submit daily reports from a
+              site&apos;s Updates tab.
             </p>
           ) : (
             <div className="space-y-3">
@@ -863,9 +876,13 @@ export function ReportsDashboard({
       {openCriticalCount > 0 && (
         <Card className="border-red-500/30">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base text-red-600 dark:text-red-400">
+            <CardTitle className="flex items-center gap-1.5 text-base text-red-600 dark:text-red-400">
               <AlertTriangle className="size-4" />
-              Active Critical Issues ({openCriticalCount})
+              <span>Active Critical Issues ({openCriticalCount})</span>
+              <InfoTooltip
+                label="What is a Critical issue?"
+                text="Highest-severity issues that are not resolved yet and notify the project manager right away."
+              />
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">

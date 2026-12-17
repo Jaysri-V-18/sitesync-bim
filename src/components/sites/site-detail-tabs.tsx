@@ -122,12 +122,23 @@ export function SiteDetailTabs({
       className="w-full space-y-5"
     >
       <div className="overflow-x-auto pb-1">
-        <TabsList className="h-10 w-full min-w-max justify-start sm:w-fit">
-          <TabsTrigger value="overview" className="px-3.5">
+        <TabsList
+          data-tour="site-tabs-list"
+          className="h-10 w-full min-w-max justify-start sm:w-fit"
+        >
+          <TabsTrigger
+            value="overview"
+            data-tour="tab-overview"
+            className="px-3.5"
+          >
             <Info className="size-4" />
             <span>Overview</span>
           </TabsTrigger>
-          <TabsTrigger value="daily-log" className="px-3.5">
+          <TabsTrigger
+            value="daily-log"
+            data-tour="tab-daily-log"
+            className="px-3.5"
+          >
             <ClipboardList className="size-4" />
             <span>Daily Log</span>
             <Badge
@@ -137,7 +148,7 @@ export function SiteDetailTabs({
               {dailyTasks.length}
             </Badge>
           </TabsTrigger>
-          <TabsTrigger value="costs" className="px-3.5">
+          <TabsTrigger value="costs" data-tour="tab-costs" className="px-3.5">
             <IndianRupee className="size-4" />
             <span>Costs</span>
             <Badge
@@ -147,7 +158,11 @@ export function SiteDetailTabs({
               {costEntries.length}
             </Badge>
           </TabsTrigger>
-          <TabsTrigger value="updates" className="px-3.5">
+          <TabsTrigger
+            value="updates"
+            data-tour="tab-updates"
+            className="px-3.5"
+          >
             <FileText className="size-4" />
             <span>Updates</span>
             <Badge
@@ -157,7 +172,7 @@ export function SiteDetailTabs({
               {updates.length}
             </Badge>
           </TabsTrigger>
-          <TabsTrigger value="issues" className="px-3.5">
+          <TabsTrigger value="issues" data-tour="tab-issues" className="px-3.5">
             <AlertTriangle className="size-4" />
             <span>Issues</span>
             <Badge
@@ -167,7 +182,7 @@ export function SiteDetailTabs({
               {openIssuesCount}
             </Badge>
           </TabsTrigger>
-          <TabsTrigger value="model" className="px-3.5">
+          <TabsTrigger value="model" data-tour="tab-model" className="px-3.5">
             <Box className="size-4" />
             <span>3D Model</span>
           </TabsTrigger>

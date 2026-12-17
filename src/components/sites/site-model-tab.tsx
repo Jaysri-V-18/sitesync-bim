@@ -218,10 +218,10 @@ export function SiteModelTab({
             <div className="mb-2 flex size-12 items-center justify-center rounded-xl bg-navy/10 text-navy dark:bg-safety/15 dark:text-safety">
               <Box className="size-6" />
             </div>
-            <CardTitle className="text-lg">No 3D BIM model uploaded</CardTitle>
+            <CardTitle className="text-lg">No 3D model yet</CardTitle>
             <CardDescription className="max-w-md">
               {isManager
-                ? "Upload an Industry Foundation Classes (.ifc) file to inspect the 3D building model, click elements for properties, and cut section planes."
+                ? "Upload an .ifc file to view the building in 3D, inspect elements, cut section planes, and pin issues."
                 : "Your project manager has not uploaded a 3D BIM (.ifc) model for this site yet."}
             </CardDescription>
             {isManager && (

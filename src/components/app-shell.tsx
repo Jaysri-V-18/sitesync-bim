@@ -8,6 +8,8 @@ import {
   Box,
   Building2,
   ChevronDown,
+  CircleHelp,
+  Compass,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -19,7 +21,14 @@ import {
   Users,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import {
+  ALL_PERMISSIONS_OFF,
+  resolveEngineerPermissions,
+  type EngineerPermissions,
+  type ProfileRecord,
+} from "@/lib/sitesync"
 import { createClient } from "@/lib/supabase/client"
+import { GuidedTour } from "@/components/guided-tour"
 import { NotificationsBell } from "@/components/notifications-bell"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -60,8 +69,16 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Team", href: "/team", icon: Users, managerOnly: true },
   { label: "Issues", href: "/issues", icon: AlertTriangle },
   { label: "Reports", href: "/reports", icon: FileText, managerOnly: true },
+  { label: "Help", href: "/help", icon: CircleHelp },
   { label: "Settings", href: "/settings", icon: Settings },
 ]
+
+function getTourNavAttr(href: string): string | undefined {
+  if (href === "/team") return "nav-team"
+  if (href === "/reports") return "nav-reports"
+  if (href === "/help") return "nav-help"
+  return undefined
+}
 
 function isActiveRoute(pathname: string, href: string): boolean {
   if (href === "/dashboard") {
@@ -138,6 +155,7 @@ function SidebarNav({
             key={item.href}
             href={item.href}
             onClick={onNavigate}
+            data-tour={getTourNavAttr(item.href)}
             aria-current={active ? "page" : undefined}
             className={cn(
               "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
@@ -189,6 +207,8 @@ interface UserSummary {
   role: "manager" | "engineer" | null
   roleLabel: string
   initials: string
+  assignedSiteId: string | null
+  permissions: EngineerPermissions
 }
 
 function getInitials(name: string, email: string): string {
@@ -234,6 +254,160 @@ function SidebarNavFallback({ collapsed = false }: { collapsed?: boolean }) {
  * Application shell providing the left construction-themed navigation sidebar,
  * responsive mobile drawer, top bar with theme toggle, and user menu.
  */
+const TOUR_STORAGE_PREFIX = "sitesync_tour_seen_"
+
+interface TourControllerProps {
+  userSummary: UserSummary
+  onCloseMobileDrawer: () => void
+}
+
+function TourController({
+  userSummary,
+  onCloseMobileDrawer,
+}: TourControllerProps) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const [tourOpen, setTourOpen] = React.useState(false)
+  const [pendingTourStart, setPendingTourStart] = React.useState(false)
+  const autoCheckDoneForUserRef = React.useRef<string | null>(null)
+
+  const markTourSeen = React.useCallback((userId: string | null) => {
+    if (!userId || typeof window === "undefined") return
+    try {
+      window.localStorage.setItem(`${TOUR_STORAGE_PREFIX}${userId}`, "true")
+    } catch {
+      // Ignore storage quota or private-browsing errors
+    }
+  }, [])
+
+  const handleCloseTour = React.useCallback(() => {
+    markTourSeen(userSummary.id)
+    setTourOpen(false)
+    setPendingTourStart(false)
+  }, [markTourSeen, userSummary.id])
+
+  const handleStartTour = React.useCallback(() => {
+    onCloseMobileDrawer()
+    if (!userSummary.role) return
+
+    if (userSummary.role === "manager" && pathname !== "/dashboard") {
+      setPendingTourStart(true)
+      router.push("/dashboard")
+      return
+    }
+
+    if (
+      userSummary.role === "engineer" &&
+      userSummary.assignedSiteId &&
+      !pathname.startsWith(`/sites/${userSummary.assignedSiteId}`)
+    ) {
+      setPendingTourStart(true)
+      router.push(`/sites/${userSummary.assignedSiteId}`)
+      return
+    }
+
+    setTourOpen(true)
+  }, [
+    onCloseMobileDrawer,
+    pathname,
+    router,
+    userSummary.assignedSiteId,
+    userSummary.role,
+  ])
+
+  React.useEffect(() => {
+    function onStartTourEvent() {
+      handleStartTour()
+    }
+    window.addEventListener("sitesync:start-tour", onStartTourEvent)
+    return () =>
+      window.removeEventListener("sitesync:start-tour", onStartTourEvent)
+  }, [handleStartTour])
+
+  // Complete a deferred tour start once navigation lands on the target page
+  React.useEffect(() => {
+    if (!pendingTourStart || !userSummary.role) return
+    const readyForManager =
+      userSummary.role === "manager" && pathname === "/dashboard"
+    const readyForEngineer =
+      userSummary.role === "engineer" &&
+      (!userSummary.assignedSiteId ||
+        pathname.startsWith(`/sites/${userSummary.assignedSiteId}`))
+
+    if (readyForManager || readyForEngineer) {
+      const timer = window.setTimeout(() => {
+        setPendingTourStart(false)
+        setTourOpen(true)
+      }, 350)
+      return () => window.clearTimeout(timer)
+    }
+  }, [pathname, pendingTourStart, userSummary.assignedSiteId, userSummary.role])
+
+  // Auto-start guided tour once on first login
+  React.useEffect(() => {
+    if (!userSummary.id || !userSummary.role) return
+    if (autoCheckDoneForUserRef.current === userSummary.id) return
+    if (typeof window === "undefined") return
+
+    let alreadySeen = false
+    try {
+      alreadySeen =
+        window.localStorage.getItem(`${TOUR_STORAGE_PREFIX}${userSummary.id}`) ===
+        "true"
+    } catch {
+      alreadySeen = false
+    }
+
+    if (alreadySeen) {
+      autoCheckDoneForUserRef.current = userSummary.id
+      return
+    }
+
+    const onTourLandingRoute =
+      userSummary.role === "manager"
+        ? pathname === "/dashboard"
+        : userSummary.assignedSiteId
+          ? pathname.startsWith(`/sites/${userSummary.assignedSiteId}`)
+          : pathname === "/sites"
+
+    if (!onTourLandingRoute) return
+
+    autoCheckDoneForUserRef.current = userSummary.id
+    const timer = window.setTimeout(() => {
+      setTourOpen(true)
+    }, 550)
+
+    return () => window.clearTimeout(timer)
+  }, [pathname, userSummary.assignedSiteId, userSummary.id, userSummary.role])
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        data-tour="take-tour-btn"
+        onClick={handleStartTour}
+        disabled={!userSummary.role}
+        aria-label="Take the tour"
+        className="h-8 gap-1.5 px-2.5 text-xs font-medium"
+      >
+        <Compass className="size-3.5 text-safety" />
+        <span className="hidden sm:inline">Take the tour</span>
+        <span className="sm:hidden">Tour</span>
+      </Button>
+
+      <GuidedTour
+        open={tourOpen}
+        onClose={handleCloseTour}
+        role={userSummary.role}
+        assignedSiteId={userSummary.assignedSiteId}
+        permissions={userSummary.permissions}
+      />
+    </>
+  )
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const supabase = React.useMemo(() => createClient(), [])
@@ -246,6 +420,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     role: null,
     roleLabel: "Authenticated",
     initials: "SS",
+    assignedSiteId: null,
+    permissions: ALL_PERMISSIONS_OFF,
   })
 
   React.useEffect(() => {
@@ -267,11 +443,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ? user.user_metadata.role
           : undefined
 
-      const { data: profile } = await supabase
+      const { data: rawProfile, error: profileError } = await supabase
         .from("profiles")
-        .select("full_name, role")
+        .select(
+          "full_name, role, assigned_site_id, can_manage_costs, can_submit_reports, can_manage_daily_log, can_upload_files, can_manage_issues, can_update_progress"
+        )
         .eq("id", user.id)
         .maybeSingle()
+
+      let profile = rawProfile as Partial<ProfileRecord> | null
+      let permissionsMigrated = !profileError
+      if (profileError) {
+        const { data: fallbackProfile } = await supabase
+          .from("profiles")
+          .select("full_name, role, assigned_site_id")
+          .eq("id", user.id)
+          .maybeSingle()
+        profile = fallbackProfile as Partial<ProfileRecord> | null
+        permissionsMigrated = false
+      }
 
       if (!active) return
 
@@ -281,24 +471,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const name = profile?.full_name || metaName || email.split("@")[0] || "User"
       const roleLabel = formatRoleLabel(resolvedRole)
       const initials = getInitials(name, email)
+      const assignedSiteId = profile?.assigned_site_id ?? null
+      const resolvedPermissions = resolveEngineerPermissions(
+        profile,
+        resolvedRole === "manager" || !permissionsMigrated
+      )
 
-      setUserSummary((prev) => {
-        if (
-          prev.id === user.id &&
-          prev.name === name &&
-          prev.email === email &&
-          prev.role === resolvedRole
-        ) {
-          return prev
-        }
-        return {
-          id: user.id,
-          name,
-          email,
-          role: resolvedRole,
-          roleLabel,
-          initials,
-        }
+      setUserSummary({
+        id: user.id,
+        name,
+        email,
+        role: resolvedRole,
+        roleLabel,
+        initials,
+        assignedSiteId,
+        permissions: resolvedPermissions,
       })
     }
 
@@ -321,6 +508,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       subscription.unsubscribe()
     }
   }, [router, supabase])
+
+  const closeMobileDrawer = React.useCallback(() => {
+    setMobileOpen(false)
+  }, [])
 
   async function handleSignOut() {
     await supabase.auth.signOut()
@@ -423,8 +614,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <NotificationsBell userId={userSummary.id} />
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            <React.Suspense
+              fallback={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled
+                  aria-label="Take the tour"
+                  className="h-8 gap-1.5 px-2.5 text-xs font-medium"
+                >
+                  <Compass className="size-3.5 text-safety" />
+                  <span className="hidden sm:inline">Take the tour</span>
+                  <span className="sm:hidden">Tour</span>
+                </Button>
+              }
+            >
+              <TourController
+                userSummary={userSummary}
+                onCloseMobileDrawer={closeMobileDrawer}
+              />
+            </React.Suspense>
+            <div data-tour="notifications-bell">
+              <NotificationsBell userId={userSummary.id} />
+            </div>
             <ThemeToggle />
 
             <Separator orientation="vertical" className="mx-0.5 h-5" />

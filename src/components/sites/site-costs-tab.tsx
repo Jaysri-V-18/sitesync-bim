@@ -29,6 +29,7 @@ import {
   YAxis,
 } from "recharts"
 import { toast } from "sonner"
+import { InfoTooltip } from "@/components/info-tooltip"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -580,7 +581,13 @@ export function SiteCostsTab({
 
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs">Budget Used</CardDescription>
+            <CardDescription className="flex items-center gap-1 text-xs">
+              <span>Budget Used</span>
+              <InfoTooltip
+                label="What is Budget Used?"
+                text="Percentage of the site's total budget spent so far. Managers receive alerts when spend passes 80% and 100%."
+              />
+            </CardDescription>
             <CardTitle
               className={cn(
                 "text-xl font-bold tabular-nums",
@@ -786,8 +793,12 @@ export function SiteCostsTab({
 
           <CardContent className="pt-5">
             {nonZeroCategoryBreakdown.length === 0 ? (
-              <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
-                No cost entries match the current date filter.
+              <div className="flex h-64 items-center justify-center px-4 text-center text-sm text-muted-foreground">
+                {costs.length === 0
+                  ? canManageCosts
+                    ? "No costs yet. Add your first cost entry on the left to see category totals."
+                    : "No costs yet. Category totals will appear once your team logs site costs."
+                  : "No cost entries match the current date filter. Try switching to All Dates."}
               </div>
             ) : (
               <div className="grid items-center gap-4 md:grid-cols-2">
@@ -981,8 +992,10 @@ export function SiteCostsTab({
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                  No daily spend data for this range.
+                <div className="flex h-full items-center justify-center px-4 text-center text-sm text-muted-foreground">
+                  {costs.length === 0
+                    ? "No costs yet. Add your first cost entry to see daily spend."
+                    : "No daily spend data matches this date or category filter."}
                 </div>
               )}
             </div>
@@ -1024,8 +1037,10 @@ export function SiteCostsTab({
                   </LineChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                  No cumulative spend data for this range.
+                <div className="flex h-full items-center justify-center px-4 text-center text-sm text-muted-foreground">
+                  {costs.length === 0
+                    ? "No costs yet. Add your first cost entry to see the cumulative cost curve."
+                    : "No cumulative spend data matches this date or category filter."}
                 </div>
               )}
             </div>
@@ -1045,7 +1060,11 @@ export function SiteCostsTab({
         <CardContent className="p-0">
           {tableFilteredCosts.length === 0 ? (
             <div className="px-4 py-12 text-center text-sm text-muted-foreground">
-              No cost entries found for the selected filters.
+              {costs.length === 0
+                ? canManageCosts
+                  ? "No costs yet. Add your first cost entry to see the totals."
+                  : "No costs yet. Logged expenses and totals will appear here."
+                : "No cost entries match your filters. Try clearing the date or category filter."}
             </div>
           ) : (
             <>

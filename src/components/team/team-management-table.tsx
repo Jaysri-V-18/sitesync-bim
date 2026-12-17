@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react"
 import { toast } from "sonner"
+import { InfoTooltip } from "@/components/info-tooltip"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -305,7 +306,7 @@ export function TeamManagementTable({
         <CardContent className="p-0">
           {profiles.length === 0 ? (
             <div className="py-12 text-center text-sm text-muted-foreground">
-              No user profiles found yet.
+              No team members yet. Engineers will appear here after they sign up.
             </div>
           ) : (
             <div className="divide-y divide-border/80">
@@ -359,13 +360,19 @@ export function TeamManagementTable({
                               {isProfileManager ? "Manager" : "Site Engineer"}
                             </Badge>
                             {isFullAccess && (
-                              <Badge
-                                variant="outline"
-                                className="gap-1 border-emerald-500/35 bg-emerald-500/10 text-[11px] text-emerald-700 dark:text-emerald-400"
-                              >
-                                <ShieldCheck className="size-3" />
-                                Full access
-                              </Badge>
+                              <span className="inline-flex items-center gap-1">
+                                <Badge
+                                  variant="outline"
+                                  className="gap-1 border-emerald-500/35 bg-emerald-500/10 text-[11px] text-emerald-700 dark:text-emerald-400"
+                                >
+                                  <ShieldCheck className="size-3" />
+                                  Full access
+                                </Badge>
+                                <InfoTooltip
+                                  label="What is Full access?"
+                                  text="All six engineer editing permissions are turned on: Costs, Reports, Daily Log, Files, Issues, and Progress."
+                                />
+                              </span>
                             )}
                             {isSaving && (
                               <Loader2 className="size-3.5 animate-spin text-safety" />
@@ -445,8 +452,12 @@ export function TeamManagementTable({
                               }
                             />
                             <div>
-                              <span className="text-xs font-semibold text-foreground">
-                                Full access
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold text-foreground">
+                                <span>Full access</span>
+                                <InfoTooltip
+                                  label="What does Full access mean?"
+                                  text="Turns all six site editing permissions on or off at once for this engineer. It does not grant manager-only Team or Reports access."
+                                />
                               </span>
                               <p className="text-[11px] text-muted-foreground">
                                 Toggle all six permissions on or off at once

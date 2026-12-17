@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react"
 import { toast } from "sonner"
+import { InfoTooltip } from "@/components/info-tooltip"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -265,7 +266,9 @@ export function SiteTeamCard({
               No engineers assigned yet
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Click &ldquo;Assign engineer&rdquo; to add field engineers to this site.
+              {isManager
+                ? "Click \"Assign engineer\" above to add field engineers to this site."
+                : "Site engineers assigned by your manager will appear here."}
             </p>
           </div>
         ) : (
@@ -299,12 +302,18 @@ export function SiteTeamCard({
 
                       <div className="flex flex-wrap items-center gap-1.5">
                         {fullAccess ? (
-                          <Badge
-                            variant="outline"
-                            className="border-emerald-500/35 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-400"
-                          >
-                            Full access
-                          </Badge>
+                          <span className="inline-flex items-center gap-1">
+                            <Badge
+                              variant="outline"
+                              className="border-emerald-500/35 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-400"
+                            >
+                              Full access
+                            </Badge>
+                            <InfoTooltip
+                              label="What is Full access?"
+                              text="All six engineer editing permissions are enabled: Costs, Reports, Daily Log, Files, Issues, and Progress."
+                            />
+                          </span>
                         ) : permBadges.length === 0 ? (
                           <Badge
                             variant="outline"

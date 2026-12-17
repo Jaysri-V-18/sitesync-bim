@@ -279,12 +279,12 @@ export function GlobalIssuesTable({
             </div>
             <CardTitle className="text-base">
               {issues.length === 0
-                ? "No issues logged across sites"
+                ? "No issues yet"
                 : "No issues match your filters"}
             </CardTitle>
             <CardDescription className="max-w-md">
               {issues.length === 0
-                ? "Issues created on any construction site will appear here."
+                ? "No issues logged yet. Open any site's Issues or 3D Model tab to report the first field or BIM issue."
                 : "Try clearing the search query or adjusting the site, severity, or status filters."}
             </CardDescription>
           </CardHeader>

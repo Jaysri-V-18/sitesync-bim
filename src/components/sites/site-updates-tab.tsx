@@ -609,10 +609,10 @@ export function SiteUpdatesTab({
               <div className="mb-2 flex size-11 items-center justify-center rounded-xl bg-navy/10 text-navy dark:bg-safety/15 dark:text-safety">
                 <ImageIcon className="size-5" />
               </div>
-              <CardTitle className="text-base">No site updates yet</CardTitle>
+              <CardTitle className="text-base">No updates yet</CardTitle>
               <CardDescription className="max-w-sm">
                 {canUploadFiles || canSubmitReports
-                  ? "Use the form to upload progress photos from your camera or attach daily site reports."
+                  ? "Upload your first site photo or file, or submit a daily report to share progress."
                   : "Updates, photos, and daily reports submitted for this site will appear here."}
               </CardDescription>
               {canSubmitReports && (

@@ -191,15 +191,15 @@ export function SiteIssuesTab({
             </div>
             <CardTitle className="text-base">
               {issues.length === 0
-                ? "No issues logged for this site"
+                ? "No issues yet"
                 : "No issues match this filter"}
             </CardTitle>
             <CardDescription className="max-w-md">
               {issues.length === 0
                 ? canManageIssues
-                  ? 'Click "New Issue" above or select an element in the 3D Model tab to report an issue.'
-                  : "Issues logged for this construction site will appear here."
-                : "Switch the status filter above to see other site issues."}
+                  ? 'No issues yet. Click "New Issue" above or select an element in the 3D Model tab to report the first problem.'
+                  : "No issues yet. Any field or 3D model issues logged for this site will appear here."
+                : "Try switching the status filter above to see other site issues."}
             </CardDescription>
             {issues.length === 0 && canManageIssues && (
               <div className="pt-3">

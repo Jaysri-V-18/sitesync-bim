@@ -4,6 +4,7 @@ import { redirect } from "next/navigation"
 import { connection } from "next/server"
 import { Building2, Calendar, MapPin } from "lucide-react"
 import { AddSiteDialog } from "@/components/dashboard/add-site-dialog"
+import { InfoTooltip } from "@/components/info-tooltip"
 import { RetryBanner } from "@/components/retry-banner"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -120,10 +121,10 @@ async function SitesContent() {
             <div className="mb-2 flex size-12 items-center justify-center rounded-xl bg-navy/10 text-navy dark:bg-safety/15 dark:text-safety">
               <Building2 className="size-6" />
             </div>
-            <CardTitle className="text-lg">No sites registered yet</CardTitle>
+            <CardTitle className="text-lg">No sites yet</CardTitle>
             <CardDescription className="max-w-md">
-              Create your first construction site using Add New Site or run
-              supabase/seed.sql in Supabase.
+              Click &ldquo;Add New Site&rdquo; above to add your first construction
+              project and unlock its daily log, budget, and 3D model.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -166,7 +167,13 @@ async function SitesContent() {
 
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">Progress</span>
+                        <span className="inline-flex items-center gap-1 text-muted-foreground">
+                          <span>Progress</span>
+                          <InfoTooltip
+                            label="What is Progress?"
+                            text="Overall completion percentage for this site (0% to 100%), updated from the site Overview tab."
+                          />
+                        </span>
                         <span className="font-semibold text-foreground tabular-nums">
                           {site.progress_percent}%
                         </span>

@@ -16,6 +16,7 @@ import {
 } from "lucide-react"
 import { AddSiteDialog } from "@/components/dashboard/add-site-dialog"
 import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton"
+import { InfoTooltip } from "@/components/info-tooltip"
 import { RetryBanner } from "@/components/retry-banner"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -254,7 +255,10 @@ async function DashboardContent() {
       )}
 
       {/* Top Row Stat Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div
+        data-tour="dashboard-kpis"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardDescription className="font-medium text-muted-foreground">
@@ -314,8 +318,12 @@ async function DashboardContent() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardDescription className="font-medium text-muted-foreground">
-              Critical Issues
+            <CardDescription className="flex items-center gap-1 font-medium text-muted-foreground">
+              <span>Critical Issues</span>
+              <InfoTooltip
+                label="What is a Critical issue?"
+                text="Urgent safety, structural, or schedule-blocking issues that need immediate manager attention."
+              />
             </CardDescription>
             <div className="flex size-8 items-center justify-center rounded-lg bg-red-500/15 text-red-700 dark:text-red-400">
               <Flame className="size-4" />
@@ -335,7 +343,11 @@ async function DashboardContent() {
       {/* Main Content: Site Cards Grid (Left) + Recent Activity Feed (Right) */}
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Site Cards */}
-        <section aria-label="Construction sites" className="space-y-4 lg:col-span-2">
+        <section
+          aria-label="Construction sites"
+          data-tour="dashboard-sites"
+          className="space-y-4 lg:col-span-2"
+        >
           <div className="flex items-center justify-between">
             <h3 className="text-base font-semibold tracking-tight text-foreground">
               Construction Sites
@@ -353,11 +365,8 @@ async function DashboardContent() {
                 </div>
                 <CardTitle className="text-base">No sites yet</CardTitle>
                 <CardDescription className="max-w-sm">
-                  Use &ldquo;Add New Site&rdquo; above or run{" "}
-                  <code className="rounded bg-muted px-1 py-0.5 text-xs">
-                    supabase/seed.sql
-                  </code>{" "}
-                  in Supabase to populate starter projects.
+                  Click &ldquo;Add New Site&rdquo; above to create your first
+                  construction site and start tracking progress, costs, and 3D models.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -407,8 +416,12 @@ async function DashboardContent() {
                       <CardContent className="space-y-4">
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="text-muted-foreground">
-                              Completion
+                            <span className="inline-flex items-center gap-1 text-muted-foreground">
+                              <span>Progress</span>
+                              <InfoTooltip
+                                label="What is Progress?"
+                                text="Overall completion percentage for this site (0% to 100%), updated from the site Overview tab."
+                              />
                             </span>
                             <span className="font-semibold text-foreground tabular-nums">
                               {site.progress_percent}%
@@ -430,12 +443,16 @@ async function DashboardContent() {
                             </span>
                           </div>
                           <div className="text-right">
-                            <span className="block text-[11px] text-muted-foreground">
-                              Budget used
+                            <span className="inline-flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
+                              <span>Budget used</span>
+                              <InfoTooltip
+                                label="What is Budget used?"
+                                text="Total site costs divided by the site budget. Managers get alerts above 80% and 100%."
+                              />
                             </span>
                             <span
                               className={cn(
-                                "font-semibold tabular-nums",
+                                "block font-semibold tabular-nums",
                                 budgetUsedPct !== null && budgetUsedPct > 100
                                   ? "text-red-600 dark:text-red-400"
                                   : budgetUsedPct !== null && budgetUsedPct > 80
@@ -501,7 +518,8 @@ async function DashboardContent() {
             <CardContent className="pt-4">
               {activityFeed.length === 0 ? (
                 <div className="py-8 text-center text-sm text-muted-foreground">
-                  No updates or issues logged across your sites yet.
+                  No activity yet. Site updates, daily reports, and issues will
+                  appear here as your team logs work.
                 </div>
               ) : (
                 <ul className="divide-y divide-border/70">

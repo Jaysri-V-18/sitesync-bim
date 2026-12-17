@@ -449,9 +449,11 @@ export function SiteDailyLogTab({
                 <div className="mb-2 flex size-11 items-center justify-center rounded-xl bg-navy/10 text-navy dark:bg-safety/15 dark:text-safety">
                   <ClipboardList className="size-5" />
                 </div>
-                <CardTitle className="text-base">No daily tasks logged yet</CardTitle>
+                <CardTitle className="text-base">No daily tasks yet</CardTitle>
                 <CardDescription className="max-w-sm">
-                  Use the Log Daily Work form to record tasks, quantities, and site progress for today.
+                  {canManageDailyLog
+                    ? "No work logged yet. Use the form on the left to record today's first task and quantity."
+                    : "No work logged yet. Daily tasks recorded by your site team will appear here."}
                 </CardDescription>
               </CardHeader>
             </Card>
