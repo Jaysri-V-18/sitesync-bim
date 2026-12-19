@@ -18,6 +18,7 @@ import {
 
 interface WeeklyPdfParams {
   site: SiteRecord
+  companyName?: string
   updates: SiteUpdateWithFiles[]
   issues: IssueWithDetails[]
   dailyTasks?: DailyTaskWithAuthor[]
@@ -91,6 +92,7 @@ async function loadImageForPdf(
  */
 export async function exportWeeklySiteSummaryPdf({
   site,
+  companyName,
   updates,
   issues,
   dailyTasks = [],
@@ -98,6 +100,7 @@ export async function exportWeeklySiteSummaryPdf({
   rangeStart,
   rangeEnd,
 }: WeeklyPdfParams): Promise<void> {
+  const companyLabel = companyName?.trim() || "SiteSync BIM"
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()
@@ -134,7 +137,7 @@ export async function exportWeeklySiteSummaryPdf({
   doc.setFont("helvetica", "bold")
   doc.setFontSize(16)
   doc.setTextColor(255, 255, 255)
-  doc.text("SiteSync BIM — Weekly Site Summary", margin, 14)
+  doc.text(`${companyLabel} — Weekly Site Summary`, margin, 14)
 
   doc.setFont("helvetica", "normal")
   doc.setFontSize(10.5)
@@ -559,6 +562,24 @@ export async function exportWeeklySiteSummaryPdf({
       }
       y += cellImgH + 13
     }
+  }
+
+  // Footer on every page with workspace company name and page numbering
+  const totalPages = doc.getNumberOfPages()
+  for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+    doc.setPage(pageNum)
+    doc.setDrawColor(226, 232, 240)
+    doc.line(margin, pageHeight - 12, pageWidth - margin, pageHeight - 12)
+    doc.setFont("helvetica", "normal")
+    doc.setFontSize(8)
+    doc.setTextColor(100, 116, 139)
+    doc.text(`${companyLabel} • ${site.name}`, margin, pageHeight - 7)
+    doc.text(
+      `Page ${pageNum} of ${totalPages}`,
+      pageWidth - margin,
+      pageHeight - 7,
+      { align: "right" }
+    )
   }
 
   const safeName = site.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")

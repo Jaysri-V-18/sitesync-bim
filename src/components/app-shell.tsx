@@ -433,6 +433,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = React.useState(false)
   const [mobileOpen, setMobileOpen] = React.useState(false)
   const [pendingApprovalsCount, setPendingApprovalsCount] = React.useState(0)
+  const [companyName, setCompanyName] = React.useState("SiteSync BIM")
   const [userSummary, setUserSummary] = React.useState<UserSummary>({
     id: null,
     name: "Account",
@@ -532,6 +533,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const closeMobileDrawer = React.useCallback(() => {
     setMobileOpen(false)
   }, [])
+
+  React.useEffect(() => {
+    let active = true
+
+    async function loadCompanyName() {
+      const { data, error } = await supabase
+        .from("app_settings")
+        .select("company_name")
+        .eq("id", 1)
+        .maybeSingle()
+
+      if (!active || error) return
+      const trimmed = data?.company_name?.trim()
+      if (trimmed) {
+        setCompanyName(trimmed)
+      }
+    }
+
+    void loadCompanyName()
+
+    function onSettingsUpdated() {
+      void loadCompanyName()
+    }
+    window.addEventListener("sitesync:app-settings-updated", onSettingsUpdated)
+
+    return () => {
+      active = false
+      window.removeEventListener(
+        "sitesync:app-settings-updated",
+        onSettingsUpdated
+      )
+    }
+  }, [supabase])
 
   React.useEffect(() => {
     if (userSummary.role !== "manager" || !userSummary.id) {
@@ -675,8 +709,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Sheet>
 
             <div className="flex items-center gap-2 text-sm">
-              <span className="hidden font-medium text-muted-foreground sm:inline">
-                SiteSync BIM
+              <span className="hidden max-w-44 truncate font-medium text-muted-foreground sm:inline">
+                {companyName}
               </span>
               <span className="hidden text-muted-foreground/50 sm:inline">/</span>
               <React.Suspense

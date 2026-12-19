@@ -72,6 +72,7 @@ import {
 
 interface ReportsDashboardProps {
   sites: SiteRecord[]
+  companyName?: string
   updates: SiteUpdateWithFiles[]
   issues: IssueWithDetails[]
   progressHistory: ProgressHistoryRecord[]
@@ -126,6 +127,7 @@ const subscribeNoop = () => () => {}
 
 export function ReportsDashboard({
   sites,
+  companyName = "SiteSync BIM",
   updates,
   issues,
   progressHistory,
@@ -372,6 +374,7 @@ export function ReportsDashboard({
 
       await exportWeeklySiteSummaryPdf({
         site: chosenSite,
+        companyName,
         updates: siteUpdates,
         issues: siteIssues,
         dailyTasks: siteTasks,

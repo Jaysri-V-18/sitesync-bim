@@ -97,6 +97,7 @@ async function ReportsContent() {
     historyResult,
     tasksResult,
     costsResult,
+    appSettingsResult,
   ] = await Promise.all([
     supabase
       .from("sites")
@@ -132,6 +133,11 @@ async function ReportsContent() {
         "id, site_id, work_date, category, description, amount, quantity, unit, status, approved_by, approved_at, rejection_reason, created_by, created_at, profiles!created_by(full_name)"
       )
       .order("work_date", { ascending: false }),
+    supabase
+      .from("app_settings")
+      .select("company_name")
+      .eq("id", 1)
+      .maybeSingle(),
   ])
 
   let sites = (sitesResult.data ?? []) as SiteRecord[]
@@ -302,9 +308,15 @@ async function ReportsContent() {
     authorName: extractAuthorName(c.profiles),
   }))
 
+  const companyName =
+    (!appSettingsResult.error &&
+      appSettingsResult.data?.company_name?.trim()) ||
+    "SiteSync BIM"
+
   return (
     <ReportsDashboard
       sites={sites}
+      companyName={companyName}
       updates={updates}
       issues={issues}
       progressHistory={historyRows}

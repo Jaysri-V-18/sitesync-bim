@@ -30,12 +30,46 @@ export interface EngineerPermissions {
   can_update_progress: boolean
 }
 
-export interface ProfileRecord extends Partial<EngineerPermissions> {
+export interface NotificationPreferences {
+  notify_critical_issues: boolean
+  notify_daily_reports: boolean
+  notify_issue_status: boolean
+  notify_budget_alerts: boolean
+  notify_cost_approvals: boolean
+}
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  notify_critical_issues: true,
+  notify_daily_reports: true,
+  notify_issue_status: true,
+  notify_budget_alerts: true,
+  notify_cost_approvals: true,
+}
+
+export interface AppSettingsRecord {
+  id: number
+  company_name: string
+  budget_warn_percent: number
+  budget_limit_percent: number
+  updated_at?: string
+}
+
+export const DEFAULT_APP_SETTINGS: AppSettingsRecord = {
+  id: 1,
+  company_name: "SiteSync BIM",
+  budget_warn_percent: 80,
+  budget_limit_percent: 100,
+}
+
+export interface ProfileRecord
+  extends Partial<EngineerPermissions>,
+    Partial<NotificationPreferences> {
   id: string
   full_name: string
   email: string
   role: UserRole
   assigned_site_id: string | null
+  is_demo_account?: boolean
   created_at: string
 }
 
