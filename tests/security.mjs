@@ -1011,7 +1011,7 @@ async function main() {
       () => cleanup.storageObjects.push({ bucket: "site-files", path: costUploadPath })
     );
 
-    // Reporting-only engineer: allowed daily report, blocked from costs
+    // Reporting engineer: allowed report, daily task, & Site A file upload; blocked from costs & issues
     await expectAllowed("reporting_engineer: INSERT daily report on Site A", async () => {
       const { data, error } = await reportEng.client
         .from("site_updates")
@@ -1035,6 +1035,40 @@ async function main() {
       return { ok: !error && Boolean(data?.id), detail: error?.message ?? "Insert failed" };
     });
 
+    if (reportEng.profile.can_manage_daily_log) {
+      await expectAllowed("reporting_engineer: INSERT daily_tasks on Site A", async () => {
+        const { data, error } = await reportEng.client
+          .from("daily_tasks")
+          .insert({
+            site_id: siteAId,
+            work_date: todayIso,
+            task_title: `[SECURITY-TEST] ${runTag} RepEng task`,
+            status: "completed",
+            created_by: reportEng.user.id,
+          })
+          .select("id")
+          .single();
+        if (data?.id) cleanup.taskIds.push(data.id);
+        return { ok: !error && Boolean(data?.id), detail: error?.message ?? "Insert failed" };
+      });
+    }
+
+    if (reportEng.profile.can_upload_files) {
+      const repOwnUploadPath = `${siteAId}/security-test-rep-own-${runTag}.png`;
+      await expectAllowed("reporting_engineer: upload valid PNG to own Site A folder", async () => {
+        const { error } = await reportEng.client.storage
+          .from("site-files")
+          .upload(repOwnUploadPath, TINY_PNG_BUFFER, {
+            contentType: "image/png",
+            upsert: true,
+          });
+        if (!error) {
+          cleanup.storageObjects.push({ bucket: "site-files", path: repOwnUploadPath });
+        }
+        return { ok: !error, detail: error?.message ?? "Upload failed" };
+      });
+    }
+
     await expectRejectedWrite(
       "reporting_engineer: INSERT cost_entries",
       () =>
@@ -1050,6 +1084,21 @@ async function main() {
           })
           .select("id"),
       (r) => cleanup.costIds.push(r.id)
+    );
+    await expectRejectedWrite(
+      "reporting_engineer: INSERT issues",
+      () =>
+        reportEng.client
+          .from("issues")
+          .insert({
+            site_id: siteAId,
+            title: `[SECURITY-TEST] ${runTag} RepEng issue`,
+            severity: "low",
+            status: "open",
+            created_by: reportEng.user.id,
+          })
+          .select("id"),
+      (r) => cleanup.issueIds.push(r.id)
     );
 
     // -----------------------------------------------------------------------

@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "setup:demo-manager": "node scripts/create-demo-accounts.mjs",
+    "setup:test-accounts": "node scripts/create-test-accounts.mjs",
     "test:security": "node tests/security.mjs"
   },
   "dependencies": {

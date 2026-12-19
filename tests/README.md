@@ -1,48 +1,34 @@
 # SiteSync BIM — Security & RLS Test Suite
 
-Automated database & storage security tests executed directly against Supabase using `@supabase/supabase-js` and **only the public `NEXT_PUBLIC_SUPABASE_ANON_KEY`** (never `service_role`).
+Automated database and storage security tests executed directly against Supabase using `@supabase/supabase-js` and **only the public `NEXT_PUBLIC_SUPABASE_ANON_KEY`** (never `service_role`).
 
-## 1. Prerequisites
+## Prerequisites
 
-Run these SQL migrations in **Supabase Dashboard → SQL Editor** in order before running tests:
+1. Run these SQL files in **Supabase Dashboard → SQL Editor** in order (if not already run):
+   - `supabase/schema.sql`, `supabase/team-migration.sql`, `supabase/issues-migration.sql`, `supabase/reports-notifications-migration.sql`, `supabase/daily-work-costs-migration.sql`, `supabase/permissions-migration.sql`
+   - `supabase/cost-approval-migration.sql`
+   - `supabase/settings-migration.sql`
+   - `supabase/manager-demo-migration.sql`
+   - `supabase/security-fixes.sql`
+   - `supabase/seed.sql` (provides *Chennai Metro Tower* and *Bengaluru Tech Park*)
+   - Set up the demo manager (`npm.cmd run setup:demo-manager` + `supabase/promote-demo-manager.sql`)
+2. Make sure **Confirm email** is turned **OFF** in **Supabase Dashboard → Authentication → Providers → Email** so the setup script and public signup escalation check do not block on email confirmation.
 
-1. `supabase/schema.sql`, `supabase/team-migration.sql`, `supabase/issues-migration.sql`, `supabase/reports-notifications-migration.sql`, `supabase/daily-work-costs-migration.sql`, `supabase/permissions-migration.sql`
-2. `supabase/cost-approval-migration.sql`
-3. `supabase/settings-migration.sql`
-4. `supabase/manager-demo-migration.sql`
-5. `supabase/security-fixes.sql` *(tightens Storage MIME/size limits, anon table grants, and profile guards)*
+## Quick Setup & Run Steps
 
-Make sure **Confirm email** is turned **OFF** in **Supabase Dashboard → Authentication → Providers → Email** so the public signup security test can inspect the newly created user's `profiles` row immediately.
+1. Create the three test engineer accounts (`cost@test.sitesync.io`, `reports@test.sitesync.io`, `other@test.sitesync.io`):
+   ```powershell
+   npm.cmd run setup:test-accounts
+   ```
+2. Run `supabase/setup-test-accounts.sql` in the **Supabase SQL Editor** to assign their sites and permission flags.
+3. Open `tests/.env.test` and fill in your real manager email and password for `TEST_MANAGER_EMAIL` and `TEST_MANAGER_PASSWORD`. *(The demo and test engineer accounts are already filled in; `/tests/.env.test` is ignored by git.)*
+4. Run the security test suite:
+   ```powershell
+   npm.cmd run test:security
+   ```
 
-## 2. Create the 6 Test Accounts
+## Notes
 
-You need 6 accounts across two sites (**Site A** and **Site B**):
-
-1. **Manager** (`role = 'manager'`): your existing manager account.
-2. **Demo Manager** (`role = 'demo_manager'`): created via `npm.cmd run setup:demo-manager` and promoted with `supabase/promote-demo-manager.sql`.
-3. **View-only Engineer** (Site A): e.g. `demo@sitesync.io`, assigned to Site A with all 6 permission flags `false`.
-4. **Cost-only Engineer** (Site A): sign up at `/signup` (or Dashboard → Authentication → Users), assign to **Site A**, enable only `can_manage_costs` (`Costs`).
-5. **Reporting-only Engineer** (Site A): sign up at `/signup`, assign to **Site A**, enable only `can_submit_reports` (`Reports`).
-6. **Other-Site Engineer** (Site B): sign up at `/signup`, assign to **Site B** (any site different from Site A).
-
-## 3. Configure `/tests/.env.test`
-
-Copy the example file and enter the emails and passwords:
-
-```powershell
-Copy-Item tests\.env.test.example tests\.env.test
-```
-
-Edit `tests\.env.test` with the credentials for the 6 accounts. Supabase URL and public anon key are read automatically from `.env.local`.
-
-> `/tests/.env.test` is listed in `.gitignore` and must never be committed.
-
-## 4. Run the Security Tests
-
-```powershell
-npm.cmd run test:security
-```
-
-- All created rows use `[SECURITY-TEST]` prefixes and are cleaned up automatically when the run finishes.
-- Note: the public signup test registers two throwaway auth users (`sec-test-mgr-*` and `sec-test-dmgr-*`) via public `signUp` to confirm `handle_new_user()` forces `role = 'engineer'` and all permissions `false`. You can periodically prune `[SECURITY-TEST]` auth users in **Supabase Dashboard → Authentication → Users** if desired.
+- All rows and storage objects created by the suite are prefixed with `[SECURITY-TEST]` and cleaned up automatically when the run finishes.
+- The public signup escalation check registers two temporary test users via public `signUp` to confirm `handle_new_user()` forces `role = 'engineer'` and all six permissions `false`. You can periodically delete `[SECURITY-TEST]` auth users in **Supabase Dashboard → Authentication → Users**.
 - Exits with code `0` if every check passes, or `1` if any check fails.
