@@ -167,7 +167,7 @@ async function SiteDetailContent({
     supabase
       .from("cost_entries")
       .select(
-        "id, site_id, work_date, category, description, amount, quantity, unit, status, approved_by, approved_at, rejection_reason, created_by, created_at, profiles!created_by(full_name)"
+        "id, site_id, work_date, category, description, amount, quantity, unit, status, approved_by, approved_at, rejection_reason, created_by, created_at, profiles!created_by(full_name), approver:profiles!approved_by(full_name)"
       )
       .eq("site_id", siteId)
       .order("work_date", { ascending: false })
@@ -258,11 +258,17 @@ async function SiteDetailContent({
   )
 
   const costEntriesWithAuthor: CostEntryWithAuthor[] = rawCostEntries.map(
-    (entry) => ({
-      ...entry,
-      amount: roundCurrency(Number(entry.amount ?? 0)),
-      authorName: extractAuthorName(entry.profiles),
-    })
+    (entry) => {
+      const approverRaw = Array.isArray(entry.approver)
+        ? entry.approver[0]?.full_name
+        : entry.approver?.full_name
+      return {
+        ...entry,
+        amount: roundCurrency(Number(entry.amount ?? 0)),
+        authorName: extractAuthorName(entry.profiles),
+        approvedByName: approverRaw?.trim() || undefined,
+      }
+    }
   )
 
   let rawUpdates = (updatesResult.data ?? []) as SiteUpdateRecord[]

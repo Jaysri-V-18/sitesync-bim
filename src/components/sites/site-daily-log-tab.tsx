@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock3,
+  Download,
   IndianRupee,
   Loader2,
   Pencil,
@@ -43,6 +44,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { exportDailyTasksToCsv } from "@/lib/export-data"
 import {
   DAILY_TASK_STATUS_META,
   formatInr,
@@ -59,6 +61,7 @@ import { cn } from "@/lib/utils"
 
 interface SiteDailyLogTabProps {
   siteId: string
+  siteName?: string
   currentUserId: string
   isManager: boolean
   canManageDailyLog: boolean
@@ -76,6 +79,7 @@ interface DayGroup {
 
 export function SiteDailyLogTab({
   siteId,
+  siteName = "site",
   currentUserId,
   isManager,
   canManageDailyLog,
@@ -440,9 +444,25 @@ export function SiteDailyLogTab({
                 Tasks completed and cumulative spend grouped by date (newest first)
               </p>
             </div>
-            <Badge variant="outline" className="text-xs">
-              {tasks.length} {tasks.length === 1 ? "task" : "tasks"}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-xs">
+                {tasks.length} {tasks.length === 1 ? "task" : "tasks"}
+              </Badge>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={tasks.length === 0}
+                onClick={() => {
+                  exportDailyTasksToCsv(siteName, tasks)
+                  toast.success("Daily log exported as CSV")
+                }}
+                className="h-8 gap-1.5 text-xs"
+              >
+                <Download className="size-3.5 text-safety" />
+                <span>Export CSV</span>
+              </Button>
+            </div>
           </div>
 
           {dayTimeline.length === 0 ? (

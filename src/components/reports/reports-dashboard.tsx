@@ -25,6 +25,7 @@ import {
 } from "recharts"
 import { toast } from "sonner"
 import { InfoTooltip } from "@/components/info-tooltip"
+import { exportReportsSummaryToCsv } from "@/lib/export-data"
 import { exportWeeklySiteSummaryPdf } from "@/lib/export-weekly-pdf"
 import {
   formatInr,
@@ -442,19 +443,47 @@ export function ReportsDashboard({
             </Select>
           </div>
 
-          <Button
-            type="button"
-            onClick={handleExportButtonClick}
-            disabled={exporting || sites.length === 0}
-            className="w-full gap-2 bg-safety text-safety-foreground hover:bg-safety/90 sm:w-auto"
-          >
-            {exporting ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <FileDown className="size-4" />
-            )}
-            <span>Export PDF</span>
-          </Button>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={activeSites.length === 0}
+              onClick={() => {
+                const label =
+                  siteFilter === "all"
+                    ? "all"
+                    : (activeSites[0]?.name ?? "site")
+                exportReportsSummaryToCsv({
+                  sites: activeSites,
+                  approvedCostEntries,
+                  issues: filteredIssues,
+                  updates: filteredUpdates,
+                  sevenDayStartIso,
+                  sevenDayEndIso,
+                  siteFilterLabel: label,
+                })
+                toast.success("Report summary exported as CSV")
+              }}
+              className="w-full gap-1.5 sm:w-auto"
+            >
+              <Download className="size-4 text-safety" />
+              <span>Export CSV</span>
+            </Button>
+
+            <Button
+              type="button"
+              onClick={handleExportButtonClick}
+              disabled={exporting || sites.length === 0}
+              className="w-full gap-2 bg-safety text-safety-foreground hover:bg-safety/90 sm:w-auto"
+            >
+              {exporting ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <FileDown className="size-4" />
+              )}
+              <span>Export PDF</span>
+            </Button>
+          </div>
         </div>
       </div>
 

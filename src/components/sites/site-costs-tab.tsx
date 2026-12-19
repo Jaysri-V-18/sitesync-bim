@@ -8,6 +8,9 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Download,
+  FileSpreadsheet,
+  FileText,
   IndianRupee,
   Loader2,
   Pencil,
@@ -51,6 +54,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -61,6 +70,10 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import {
+  exportCostsToCsv,
+  exportCostsToExcel,
+} from "@/lib/export-data"
 import {
   COST_CATEGORY_META,
   COST_STATUS_META,
@@ -79,6 +92,7 @@ import { cn } from "@/lib/utils"
 
 interface SiteCostsTabProps {
   siteId: string
+  siteName?: string
   initialBudget: number
   currentUserId: string
   isManager: boolean
@@ -117,6 +131,7 @@ function formatChartDay(dayIso: string): string {
 
 export function SiteCostsTab({
   siteId,
+  siteName = "site",
   initialBudget,
   currentUserId,
   isManager,
@@ -183,6 +198,7 @@ export function SiteCostsTab({
   const [editUnit, setEditUnit] = React.useState("")
   const [savingEdit, setSavingEdit] = React.useState(false)
   const [deletingId, setDeletingId] = React.useState<string | null>(null)
+  const [exportingExcel, setExportingExcel] = React.useState(false)
 
   const approvedCosts = React.useMemo(
     () => costs.filter(isApprovedCostEntry),
@@ -1407,11 +1423,61 @@ export function SiteCostsTab({
 
       {/* Cost Entries Table (Desktop) & Cards (Mobile) */}
       <Card>
-        <CardHeader className="border-b border-border/70 pb-4">
-          <CardTitle className="text-base">Cost Ledger</CardTitle>
-          <CardDescription>
-            All recorded site expenditures with category breakdown, editor, and total
-          </CardDescription>
+        <CardHeader className="flex flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="text-base">Cost Ledger</CardTitle>
+            <CardDescription>
+              All recorded site expenditures with category breakdown, editor, and total
+            </CardDescription>
+          </div>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={tableFilteredCosts.length === 0 || exportingExcel}
+                  className="h-9 gap-1.5 self-start sm:self-auto"
+                />
+              }
+            >
+              {exportingExcel ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Download className="size-4 text-safety" />
+              )}
+              <span>Export</span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem
+                onClick={() => {
+                  exportCostsToCsv(siteName, tableFilteredCosts)
+                  toast.success("Costs exported as CSV")
+                }}
+              >
+                <FileText className="size-4" />
+                <span>Export CSV</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={async () => {
+                  setExportingExcel(true)
+                  try {
+                    await exportCostsToExcel(siteName, tableFilteredCosts)
+                    toast.success("Costs exported as Excel (.xlsx)")
+                  } catch {
+                    toast.error("Failed to export Excel file.")
+                  } finally {
+                    setExportingExcel(false)
+                  }
+                }}
+              >
+                <FileSpreadsheet className="size-4" />
+                <span>Export Excel (.xlsx)</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </CardHeader>
 
         <CardContent className="p-0">

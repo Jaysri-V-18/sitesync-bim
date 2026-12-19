@@ -207,6 +207,7 @@ export function SiteDetailTabs({
       <TabsContent value="daily-log">
         <SiteDailyLogTab
           siteId={site.id}
+          siteName={site.name}
           currentUserId={currentUserId}
           isManager={isManager}
           canManageDailyLog={permissions.can_manage_daily_log}
@@ -219,6 +220,7 @@ export function SiteDetailTabs({
       <TabsContent value="costs">
         <SiteCostsTab
           siteId={site.id}
+          siteName={site.name}
           initialBudget={Number(site.budget ?? 0)}
           currentUserId={currentUserId}
           isManager={isManager}

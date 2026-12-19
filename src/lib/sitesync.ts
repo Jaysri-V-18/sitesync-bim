@@ -161,10 +161,12 @@ export interface CostEntryRecord {
   created_at: string
   sites?: { name: string } | { name: string }[] | null
   profiles?: { full_name: string } | { full_name: string }[] | null
+  approver?: { full_name: string } | { full_name: string }[] | null
 }
 
 export interface CostEntryWithAuthor extends CostEntryRecord {
   authorName: string
+  approvedByName?: string
 }
 
 export interface CostEntryWithSite extends CostEntryWithAuthor {

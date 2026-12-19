@@ -8,6 +8,7 @@ import {
   Box,
   Building2,
   Clock,
+  Download,
   Loader2,
   Search,
   User,
@@ -18,6 +19,7 @@ import {
   type LightboxPhoto,
 } from "@/components/sites/photo-lightbox"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -32,6 +34,7 @@ import {
   SelectItem,
   SelectTrigger,
 } from "@/components/ui/select"
+import { exportIssuesToCsv } from "@/lib/export-data"
 import {
   formatRelativeTime,
   ISSUE_SEVERITY_META,
@@ -167,9 +170,25 @@ export function GlobalIssuesTable({
           </p>
         </div>
 
-        <Badge variant="outline" className="w-fit px-2.5 py-1 text-xs">
-          Showing {filteredIssues.length} of {issues.length}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline" className="w-fit px-2.5 py-1 text-xs">
+            Showing {filteredIssues.length} of {issues.length}
+          </Badge>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={filteredIssues.length === 0}
+            onClick={() => {
+              exportIssuesToCsv(filteredIssues)
+              toast.success("Issues exported as CSV")
+            }}
+            className="h-8 gap-1.5 text-xs"
+          >
+            <Download className="size-3.5 text-safety" />
+            <span>Export CSV</span>
+          </Button>
+        </div>
       </div>
 
       {/* Filters & Search */}
