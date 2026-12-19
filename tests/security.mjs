@@ -587,10 +587,31 @@ async function main() {
         .eq("id", demoManager.user.id)
         .select("id")
     );
+    await expectRejectedWrite("demo_manager: UPDATE another profile", () =>
+      demoManager.client
+        .from("profiles")
+        .update({ full_name: "Tampered Eng" })
+        .eq("id", viewEng.user.id)
+        .select("id")
+    );
+    await expectRejectedWrite("demo_manager: DELETE profile", () =>
+      demoManager.client
+        .from("profiles")
+        .delete()
+        .eq("id", demoManager.user.id)
+        .select("id")
+    );
     await expectRejectedWrite("demo_manager: UPDATE app_settings", () =>
       demoManager.client
         .from("app_settings")
         .update({ company_name: "Tampered Co" })
+        .eq("id", 1)
+        .select("id")
+    );
+    await expectRejectedWrite("demo_manager: DELETE app_settings", () =>
+      demoManager.client
+        .from("app_settings")
+        .delete()
         .eq("id", 1)
         .select("id")
     );
@@ -603,6 +624,17 @@ async function main() {
           .from("site-files")
           .upload(dmUploadPath, TINY_PNG_BUFFER, { contentType: "image/png" }),
       () => cleanup.storageObjects.push({ bucket: "site-files", path: dmUploadPath })
+    );
+    const dmIfcPath = `${siteAId}/security-test-dm-${runTag}.ifc`;
+    await expectRejectedStorage(
+      "demo_manager: upload to ifc-models",
+      () =>
+        demoManager.client.storage
+          .from("ifc-models")
+          .upload(dmIfcPath, Buffer.from("ISO-10303-21;"), {
+            contentType: "text/plain",
+          }),
+      () => cleanup.storageObjects.push({ bucket: "ifc-models", path: dmIfcPath })
     );
 
     // -----------------------------------------------------------------------
@@ -893,6 +925,27 @@ async function main() {
         .eq("id", mgrCost.id)
         .select("id")
     );
+    await expectRejectedWrite("view_engineer: UPDATE daily_tasks", () =>
+      viewEng.client
+        .from("daily_tasks")
+        .update({ status: "in_progress" })
+        .eq("id", mgrTask.id)
+        .select("id")
+    );
+    await expectRejectedWrite("view_engineer: UPDATE issues", () =>
+      viewEng.client
+        .from("issues")
+        .update({ status: "resolved" })
+        .eq("id", mgrIssue.id)
+        .select("id")
+    );
+    await expectRejectedWrite("view_engineer: UPDATE app_settings", () =>
+      viewEng.client
+        .from("app_settings")
+        .update({ company_name: "Tampered By Eng" })
+        .eq("id", 1)
+        .select("id")
+    );
     const viewUploadPath = `${siteAId}/security-test-view-${runTag}.png`;
     await expectRejectedStorage(
       "view_engineer: Storage upload",
@@ -1008,6 +1061,15 @@ async function main() {
     await expectRejectedRead("other_site_engineer: READ Site A cost_entries", () =>
       otherEng.client.from("cost_entries").select("id").eq("site_id", siteAId)
     );
+    await expectRejectedRead("other_site_engineer: READ Site A issues", () =>
+      otherEng.client.from("issues").select("id").eq("site_id", siteAId)
+    );
+    await expectRejectedRead("other_site_engineer: READ Site A daily_tasks", () =>
+      otherEng.client.from("daily_tasks").select("id").eq("site_id", siteAId)
+    );
+    await expectRejectedRead("other_site_engineer: READ Site A site_updates", () =>
+      otherEng.client.from("site_updates").select("id").eq("site_id", siteAId)
+    );
     await expectRejectedWrite(
       "cost_engineer: INSERT cost_entries on Site B",
       () =>
@@ -1029,6 +1091,13 @@ async function main() {
       costEng.client
         .from("profiles")
         .update({ role: "manager" })
+        .eq("id", costEng.user.id)
+        .select("id")
+    );
+    await expectRejectedWrite("engineer: escalate own role to demo_manager", () =>
+      costEng.client
+        .from("profiles")
+        .update({ role: "demo_manager" })
         .eq("id", costEng.user.id)
         .select("id")
     );
@@ -1160,17 +1229,27 @@ async function main() {
     });
 
     await expectAllowed("demo_manager: read all manager tables & storage", async () => {
-      const [sitesRes, costsRes, issuesRes, tasksRes, updatesRes, profRes, settingsRes, storageRes] =
-        await Promise.all([
-          demoManager.client.from("sites").select("id").eq("id", siteAId),
-          demoManager.client.from("cost_entries").select("id").eq("id", mgrCost.id),
-          demoManager.client.from("issues").select("id").eq("id", mgrIssue.id),
-          demoManager.client.from("daily_tasks").select("id").eq("id", mgrTask.id),
-          demoManager.client.from("site_updates").select("id").eq("id", mgrUpdate.id),
-          demoManager.client.from("profiles").select("id").limit(2),
-          demoManager.client.from("app_settings").select("id").eq("id", 1),
-          demoManager.client.storage.from("site-files").download(mgrUploadPath),
-        ]);
+      const [
+        sitesRes,
+        costsRes,
+        issuesRes,
+        tasksRes,
+        updatesRes,
+        histRes,
+        profRes,
+        settingsRes,
+        storageRes,
+      ] = await Promise.all([
+        demoManager.client.from("sites").select("id").eq("id", siteAId),
+        demoManager.client.from("cost_entries").select("id").eq("id", mgrCost.id),
+        demoManager.client.from("issues").select("id").eq("id", mgrIssue.id),
+        demoManager.client.from("daily_tasks").select("id").eq("id", mgrTask.id),
+        demoManager.client.from("site_updates").select("id").eq("id", mgrUpdate.id),
+        demoManager.client.from("progress_history").select("id").limit(1),
+        demoManager.client.from("profiles").select("id").limit(2),
+        demoManager.client.from("app_settings").select("id").eq("id", 1),
+        demoManager.client.storage.from("site-files").download(mgrUploadPath),
+      ]);
 
       const ok =
         !sitesRes.error &&
@@ -1183,6 +1262,7 @@ async function main() {
         tasksRes.data?.length === 1 &&
         !updatesRes.error &&
         updatesRes.data?.length === 1 &&
+        !histRes.error &&
         !profRes.error &&
         (profRes.data?.length ?? 0) >= 1 &&
         !settingsRes.error &&
