@@ -11,6 +11,7 @@ import {
   getCurrentTimestampMs,
   getFileDisplayName,
   isImagePath,
+  isManagerNavigationRole,
   parseSiteFilePaths,
   roundCurrency,
   type CostEntryRecord,
@@ -83,7 +84,7 @@ async function ReportsContent() {
       ? user.user_metadata.role
       : "engineer")
 
-  if (role !== "manager") {
+  if (!isManagerNavigationRole(role)) {
     if (profile?.assigned_site_id) {
       redirect(`/sites/${profile.assigned_site_id}`)
     }

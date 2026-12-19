@@ -50,11 +50,13 @@ import { cn } from "@/lib/utils"
 interface GlobalIssuesTableProps {
   initialIssues: IssueWithDetails[]
   sites: SiteSummary[]
+  readOnly?: boolean
 }
 
 export function GlobalIssuesTable({
   initialIssues,
   sites,
+  readOnly = false,
 }: GlobalIssuesTableProps) {
   const router = useRouter()
   const [issues, setIssues] = React.useState<IssueWithDetails[]>(initialIssues)
@@ -116,6 +118,7 @@ export function GlobalIssuesTable({
     issue: IssueWithDetails,
     nextValue: string | null
   ) {
+    if (readOnly) return
     if (
       nextValue !== "open" &&
       nextValue !== "in_progress" &&
@@ -401,7 +404,7 @@ export function GlobalIssuesTable({
                     <Select
                       value={issue.status}
                       onValueChange={(val) => handleStatusChange(issue, val)}
-                      disabled={isUpdating}
+                      disabled={readOnly || isUpdating}
                     >
                       <SelectTrigger
                         aria-label={`Status for ${issue.title}`}

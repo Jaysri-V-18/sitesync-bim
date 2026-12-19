@@ -51,6 +51,7 @@ interface TeamManagementTableProps {
   sites: SiteSummary[]
   currentUserId: string
   migrationNotice?: string | null
+  readOnly?: boolean
 }
 
 function getInitials(name: string, email: string): string {
@@ -108,6 +109,7 @@ export function TeamManagementTable({
   sites,
   currentUserId,
   migrationNotice = null,
+  readOnly = false,
 }: TeamManagementTableProps) {
   const router = useRouter()
   const [profiles, setProfiles] = React.useState<ProfileRecord[]>(initialProfiles)
@@ -131,6 +133,7 @@ export function TeamManagementTable({
     profile: ProfileRecord,
     nextValue: string | null
   ) {
+    if (readOnly) return
     if (!nextValue) return
     const nextSiteId = nextValue === UNASSIGNED_VALUE ? null : nextValue
     if (nextSiteId === profile.assigned_site_id) return
@@ -176,6 +179,7 @@ export function TeamManagementTable({
     nextPerms: EngineerPermissions,
     successMessage: string
   ) {
+    if (readOnly) return
     const previousProfiles = profiles
     setSavingUserId(profile.id)
     setProfiles((prev) =>
@@ -313,16 +317,20 @@ export function TeamManagementTable({
               {profiles.map((profile) => {
                 const isSelf = profile.id === currentUserId
                 const isSaving = savingUserId === profile.id
-                const isProfileManager = profile.role === "manager"
+                const isDemoProfile = profile.role === "demo_manager"
+                const isProfileManager =
+                  profile.role === "manager" || isDemoProfile
                 const perms = resolveEngineerPermissions(
                   profile,
-                  isProfileManager
+                  profile.role === "manager"
                 )
                 const isFullAccess =
                   !isProfileManager && hasAllEngineerPermissions(perms)
-                const summaryText = isProfileManager
-                  ? "Full portfolio & administrative access"
-                  : formatPermissionSummary(perms)
+                const summaryText = isDemoProfile
+                  ? "Read-only manager demo view"
+                  : isProfileManager
+                    ? "Full portfolio & administrative access"
+                    : formatPermissionSummary(perms)
                 const assignedSiteName = profile.assigned_site_id
                   ? siteNameById.get(profile.assigned_site_id) ?? "Assigned site"
                   : "Unassigned"
@@ -357,7 +365,11 @@ export function TeamManagementTable({
                                   : "border-safety/30 bg-safety/10 text-safety"
                               )}
                             >
-                              {isProfileManager ? "Manager" : "Site Engineer"}
+                              {isDemoProfile
+                                ? "Manager (Demo)"
+                                : isProfileManager
+                                  ? "Manager"
+                                  : "Site Engineer"}
                             </Badge>
                             {isFullAccess && (
                               <span className="inline-flex items-center gap-1">
@@ -405,7 +417,7 @@ export function TeamManagementTable({
                               onValueChange={(value) =>
                                 handleSiteChange(profile, value)
                               }
-                              disabled={isSaving}
+                              disabled={readOnly || isSaving}
                             >
                               <SelectTrigger
                                 aria-label={`Assigned site for ${profile.full_name || profile.email}`}
@@ -445,7 +457,7 @@ export function TeamManagementTable({
                           <div className="flex items-center gap-2.5">
                             <PermissionSwitch
                               checked={isFullAccess}
-                              disabled={isSaving}
+                              disabled={readOnly || isSaving}
                               label={`Full access for ${profile.full_name || profile.email}`}
                               onCheckedChange={() =>
                                 handleToggleMasterFullAccess(profile)
@@ -475,7 +487,7 @@ export function TeamManagementTable({
                                 type="button"
                                 variant="outline"
                                 size="xs"
-                                disabled={isSaving}
+                                disabled={readOnly || isSaving}
                                 onClick={() =>
                                   handleApplyPreset(
                                     profile,
@@ -510,7 +522,7 @@ export function TeamManagementTable({
                                 </div>
                                 <PermissionSwitch
                                   checked={isEnabled}
-                                  disabled={isSaving}
+                                  disabled={readOnly || isSaving}
                                   label={`${perm.label} for ${profile.full_name || profile.email}`}
                                   onCheckedChange={(next) =>
                                     handleToggleSinglePermission(

@@ -17,6 +17,17 @@ import { Label } from "@/components/ui/label"
 import { createClient } from "@/lib/supabase/client"
 
 const DEMO_EMAIL = (process.env.NEXT_PUBLIC_DEMO_EMAIL?.trim() ?? "").toLowerCase()
+const DEMO_MANAGER_EMAIL = (
+  process.env.NEXT_PUBLIC_DEMO_MANAGER_EMAIL?.trim() ?? ""
+).toLowerCase()
+
+function isConfiguredDemoEmail(rawEmail: string): boolean {
+  const lower = rawEmail.trim().toLowerCase()
+  return Boolean(
+    (DEMO_EMAIL && lower === DEMO_EMAIL) ||
+      (DEMO_MANAGER_EMAIL && lower === DEMO_MANAGER_EMAIL)
+  )
+}
 
 function ResetPasswordForm() {
   const router = useRouter()
@@ -49,7 +60,7 @@ function ResetPasswordForm() {
         if (user) {
           setHasRecoverySession(true)
           const userEmail = (user.email ?? "").toLowerCase()
-          setIsDemoAccount(Boolean(DEMO_EMAIL && userEmail === DEMO_EMAIL))
+          setIsDemoAccount(isConfiguredDemoEmail(userEmail))
         } else {
           setHasRecoverySession(false)
         }
@@ -74,7 +85,7 @@ function ResetPasswordForm() {
       ) {
         setHasRecoverySession(true)
         const userEmail = (session.user.email ?? "").toLowerCase()
-        setIsDemoAccount(Boolean(DEMO_EMAIL && userEmail === DEMO_EMAIL))
+        setIsDemoAccount(isConfiguredDemoEmail(userEmail))
         setCheckingSession(false)
       }
     })

@@ -18,6 +18,8 @@ import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   formatShortDate,
+  isManagerNavigationRole,
+  isRealManagerRole,
   SITE_STATUS_META,
   type SiteRecord,
 } from "@/lib/sitesync"
@@ -64,8 +66,13 @@ async function SitesContent() {
     .eq("id", user.id)
     .maybeSingle()
 
-  const isManager =
-    (profile?.role ?? user.user_metadata?.role) === "manager"
+  const resolvedRole =
+    profile?.role ??
+    (typeof user.user_metadata?.role === "string"
+      ? user.user_metadata.role
+      : "engineer")
+  const isManager = isManagerNavigationRole(resolvedRole)
+  const isRealManager = isRealManagerRole(resolvedRole)
 
   if (!isManager && profile?.assigned_site_id) {
     redirect(`/sites/${profile.assigned_site_id}`)
@@ -91,7 +98,7 @@ async function SitesContent() {
             Construction sites, timelines, and per-site 3D BIM (IFC) workspaces.
           </p>
         </div>
-        {isManager && <AddSiteDialog />}
+        {isRealManager && <AddSiteDialog />}
       </div>
 
       {sitesError ? (

@@ -8,6 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import {
   extractAuthorName,
   extractSiteName,
+  isDemoManagerRole,
+  isManagerNavigationRole,
   roundCurrency,
   type CostEntryRecord,
   type CostEntryWithSite,
@@ -65,12 +67,14 @@ async function ApprovalsContent({
       ? user.user_metadata.role
       : "engineer")
 
-  if (role !== "manager") {
+  if (!isManagerNavigationRole(role)) {
     if (ownProfile?.assigned_site_id) {
       redirect(`/sites/${ownProfile.assigned_site_id}?tab=costs`)
     }
     redirect("/sites")
   }
+
+  const isDemoManager = isDemoManagerRole(role)
 
   const [pendingResult, sitesResult] = await Promise.all([
     supabase
@@ -136,6 +140,7 @@ async function ApprovalsContent({
       currentUserId={user.id}
       initialSiteFilter={query.site?.trim() || "all"}
       migrationNotice={migrationNotice}
+      readOnly={isDemoManager}
     />
   )
 }

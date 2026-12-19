@@ -8,6 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import {
   extractAuthorName,
   extractSiteName,
+  isDemoManagerRole,
+  isManagerNavigationRole,
   type IssueRecord,
   type IssueWithDetails,
   type SiteSummary,
@@ -61,7 +63,7 @@ async function GlobalIssuesContent() {
       ? user.user_metadata.role
       : "engineer")
 
-  if (role !== "manager") {
+  if (!isManagerNavigationRole(role)) {
     if (profile?.assigned_site_id) {
       redirect(`/sites/${profile.assigned_site_id}?tab=issues`)
     }
@@ -133,7 +135,13 @@ async function GlobalIssuesContent() {
       : null,
   }))
 
-  return <GlobalIssuesTable initialIssues={issues} sites={sites} />
+  return (
+    <GlobalIssuesTable
+      initialIssues={issues}
+      sites={sites}
+      readOnly={isDemoManagerRole(role)}
+    />
+  )
 }
 
 export default function IssuesPage() {

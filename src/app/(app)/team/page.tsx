@@ -5,7 +5,13 @@ import { RetryBanner } from "@/components/retry-banner"
 import { TeamManagementTable } from "@/components/team/team-management-table"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import type { ProfileRecord, SiteSummary } from "@/lib/sitesync"
+import {
+  isDemoManagerRole,
+  isManagerNavigationRole,
+  maskEmail,
+  type ProfileRecord,
+  type SiteSummary,
+} from "@/lib/sitesync"
 import { createClient } from "@/lib/supabase/server"
 
 function TeamSkeleton() {
@@ -52,12 +58,14 @@ async function TeamContent() {
       ? user.user_metadata.role
       : "engineer")
 
-  if (role !== "manager") {
+  if (!isManagerNavigationRole(role)) {
     if (ownProfile?.assigned_site_id) {
       redirect(`/sites/${ownProfile.assigned_site_id}`)
     }
     redirect("/sites")
   }
+
+  const isDemoManager = isDemoManagerRole(role)
 
   const [profilesResult, sitesResult] = await Promise.all([
     supabase
@@ -99,13 +107,20 @@ async function TeamContent() {
   }
 
   const sites = (sitesResult.data ?? []) as SiteSummary[]
+  const sanitizedProfiles = isDemoManager
+    ? profiles.map((p) => ({
+        ...p,
+        email: maskEmail(p.email),
+      }))
+    : profiles
 
   return (
     <TeamManagementTable
-      initialProfiles={profiles}
+      initialProfiles={sanitizedProfiles}
       sites={sites}
       currentUserId={user.id}
       migrationNotice={migrationNotice}
+      readOnly={isDemoManager}
     />
   )
 }

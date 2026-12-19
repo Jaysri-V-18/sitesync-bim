@@ -42,6 +42,7 @@ interface SiteOverviewTabProps {
   openIssuesCount: number
   updatesCount: number
   isManager: boolean
+  canViewAllTeam?: boolean
   canUpdateProgress: boolean
   engineers: ProfileRecord[]
   sitesList: SiteSummary[]
@@ -86,6 +87,7 @@ export function SiteOverviewTab({
   openIssuesCount,
   updatesCount,
   isManager,
+  canViewAllTeam = isManager,
   canUpdateProgress,
   engineers,
   sitesList,
@@ -210,7 +212,8 @@ export function SiteOverviewTab({
         <SiteTeamCard
           siteId={site.id}
           siteName={site.name}
-          isManager={isManager}
+          isManager={canViewAllTeam}
+          readOnly={!isManager}
           engineers={engineers}
           sitesList={sitesList}
           currentUserProfile={currentUserProfile}

@@ -96,6 +96,7 @@ interface SiteCostsTabProps {
   initialBudget: number
   currentUserId: string
   isManager: boolean
+  readOnlyDemo?: boolean
   canManageCosts: boolean
   costs: CostEntryWithAuthor[]
   migrationNotice?: string | null
@@ -135,6 +136,7 @@ export function SiteCostsTab({
   initialBudget,
   currentUserId,
   isManager,
+  readOnlyDemo = false,
   canManageCosts,
   costs,
   migrationNotice = null,
@@ -641,7 +643,7 @@ export function SiteCostsTab({
       )}
 
       {/* Manager Inline Approvals Section (top of Costs tab) */}
-      {isManager && (
+      {(isManager || readOnlyDemo) && (
         <Card
           className={cn(
             pendingCosts.length > 0
@@ -668,7 +670,7 @@ export function SiteCostsTab({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {pendingCosts.length > 0 && (
+              {pendingCosts.length > 0 && !readOnlyDemo && (
                 <>
                   <Button
                     type="button"
@@ -726,14 +728,16 @@ export function SiteCostsTab({
                     className="flex flex-col gap-3 rounded-lg border border-border/80 bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex min-w-0 items-start gap-3">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        disabled={isBusy}
-                        onChange={() => togglePendingSelection(entry.id)}
-                        aria-label={`Select ${entry.description}`}
-                        className="mt-1 size-4 shrink-0 cursor-pointer accent-safety"
-                      />
+                      {!readOnlyDemo && (
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          disabled={isBusy}
+                          onChange={() => togglePendingSelection(entry.id)}
+                          aria-label={`Select ${entry.description}`}
+                          className="mt-1 size-4 shrink-0 cursor-pointer accent-safety"
+                        />
+                      )}
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge
@@ -761,36 +765,38 @@ export function SiteCostsTab({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={isBusy}
-                        onClick={() => handleApproveIds([entry.id])}
-                        className="h-8 gap-1 bg-emerald-600 text-xs text-white hover:bg-emerald-700"
-                      >
-                        {isBusy ? (
-                          <Loader2 className="size-3.5 animate-spin" />
-                        ) : (
-                          <Check className="size-3.5" />
-                        )}
-                        <span>Approve</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isBusy}
-                        onClick={() => {
-                          setRejectingEntry(entry)
-                          setRejectionReason("")
-                        }}
-                        className="h-8 gap-1 border-destructive/30 text-xs text-destructive hover:bg-destructive/10"
-                      >
-                        <XCircle className="size-3.5" />
-                        <span>Reject</span>
-                      </Button>
-                    </div>
+                    {!readOnlyDemo && (
+                      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => handleApproveIds([entry.id])}
+                          className="h-8 gap-1 bg-emerald-600 text-xs text-white hover:bg-emerald-700"
+                        >
+                          {isBusy ? (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          ) : (
+                            <Check className="size-3.5" />
+                          )}
+                          <span>Approve</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => {
+                            setRejectingEntry(entry)
+                            setRejectionReason("")
+                          }}
+                          className="h-8 gap-1 border-destructive/30 text-xs text-destructive hover:bg-destructive/10"
+                        >
+                          <XCircle className="size-3.5" />
+                          <span>Reject</span>
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )
               })}

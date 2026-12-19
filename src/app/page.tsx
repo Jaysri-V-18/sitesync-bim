@@ -180,27 +180,35 @@ async function AuthActionButtons({
     <div
       className={
         align === "center"
-          ? "flex flex-wrap items-start justify-center gap-2.5"
-          : "flex flex-wrap items-start gap-2.5"
+          ? "flex flex-col items-center gap-3"
+          : "flex flex-col items-start gap-3"
       }
     >
-      <Button
-        size={size}
-        variant="outline"
-        nativeButton={false}
-        render={<Link href="/login" />}
+      <div
+        className={
+          align === "center"
+            ? "flex flex-wrap items-center justify-center gap-2.5"
+            : "flex flex-wrap items-center gap-2.5"
+        }
       >
-        Login
-      </Button>
-      <Button
-        size={size}
-        nativeButton={false}
-        render={<Link href="/signup" />}
-        className="gap-1.5 bg-safety text-safety-foreground hover:bg-safety/90"
-      >
-        <span>Sign up</span>
-        <ArrowRight className="size-4" />
-      </Button>
+        <Button
+          size={size}
+          variant="outline"
+          nativeButton={false}
+          render={<Link href="/login" />}
+        >
+          Login
+        </Button>
+        <Button
+          size={size}
+          nativeButton={false}
+          render={<Link href="/signup" />}
+          className="gap-1.5 bg-safety text-safety-foreground hover:bg-safety/90"
+        >
+          <span>Sign up</span>
+          <ArrowRight className="size-4" />
+        </Button>
+      </div>
       {includeDemo && (
         <TryDemoButton
           size={size}

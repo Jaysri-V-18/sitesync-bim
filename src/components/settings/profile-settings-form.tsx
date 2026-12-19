@@ -42,14 +42,19 @@ import {
   DEFAULT_APP_SETTINGS,
   DEFAULT_NOTIFICATION_PREFERENCES,
   ENGINEER_PERMISSION_META,
+  isManagerNavigationRole,
   type AppSettingsRecord,
   type EngineerPermissions,
   type NotificationPreferences,
+  type UserRole,
 } from "@/lib/sitesync"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 
 const DEMO_EMAIL = (process.env.NEXT_PUBLIC_DEMO_EMAIL?.trim() ?? "").toLowerCase()
+const DEMO_MANAGER_EMAIL = (
+  process.env.NEXT_PUBLIC_DEMO_MANAGER_EMAIL?.trim() ?? ""
+).toLowerCase()
 const subscribeNoop = () => () => {}
 
 type SettingsSectionKey =
@@ -65,7 +70,7 @@ interface ProfileSettingsFormProps {
   userId: string
   email: string
   initialFullName: string
-  role: "manager" | "engineer"
+  role: UserRole
   assignedSiteId: string | null
   assignedSiteName: string | null
   permissions: EngineerPermissions
@@ -189,10 +194,15 @@ export function ProfileSettingsForm({
     () => false
   )
 
-  const isManager = role === "manager"
+  const isManager = isManagerNavigationRole(role)
   const isDemoAccount =
     serverIsDemoAccount ||
-    Boolean(DEMO_EMAIL && email.trim().toLowerCase() === DEMO_EMAIL)
+    role === "demo_manager" ||
+    Boolean(DEMO_EMAIL && email.trim().toLowerCase() === DEMO_EMAIL) ||
+    Boolean(
+      DEMO_MANAGER_EMAIL &&
+        email.trim().toLowerCase() === DEMO_MANAGER_EMAIL
+    )
 
   const [activeSection, setActiveSection] =
     React.useState<SettingsSectionKey>("profile")
@@ -674,7 +684,11 @@ export function ProfileSettingsForm({
                                 : "border-safety/30 bg-safety/10 text-safety"
                             }
                           >
-                            {isManager ? "Manager" : "Site Engineer"}
+                            {role === "demo_manager"
+                              ? "Manager (Demo)"
+                              : isManager
+                                ? "Manager"
+                                : "Site Engineer"}
                           </Badge>
                         </div>
                       </div>

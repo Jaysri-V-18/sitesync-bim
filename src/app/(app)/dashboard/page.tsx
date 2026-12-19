@@ -32,6 +32,8 @@ import {
   formatInr,
   formatRelativeTime,
   isApprovedCostEntry,
+  isManagerNavigationRole,
+  isRealManagerRole,
   ISSUE_SEVERITY_META,
   roundCurrency,
   SITE_STATUS_META,
@@ -93,12 +95,14 @@ async function DashboardContent() {
       ? user.user_metadata.role
       : "engineer")
 
-  if (role === "engineer") {
+  if (!isManagerNavigationRole(role)) {
     if (profile?.assigned_site_id) {
       redirect(`/sites/${profile.assigned_site_id}`)
     }
     redirect("/sites")
   }
+
+  const isRealManager = isRealManagerRole(role)
 
   const [sitesResult, issuesResult, updatesResult, costsResult] =
     await Promise.all([
@@ -258,7 +262,7 @@ async function DashboardContent() {
             Portfolio overview across all construction sites, field updates, and open issues.
           </p>
         </div>
-        <AddSiteDialog />
+        {isRealManager && <AddSiteDialog />}
       </div>
 
       {queryError && (

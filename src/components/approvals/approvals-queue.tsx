@@ -68,6 +68,7 @@ interface ApprovalsQueueProps {
   currentUserId: string
   initialSiteFilter?: string
   migrationNotice?: string | null
+  readOnly?: boolean
 }
 
 /**
@@ -79,6 +80,7 @@ export function ApprovalsQueue({
   currentUserId,
   initialSiteFilter = "all",
   migrationNotice = null,
+  readOnly = false,
 }: ApprovalsQueueProps) {
   const router = useRouter()
   const [entries, setEntries] =
@@ -155,7 +157,7 @@ export function ApprovalsQueue({
   }
 
   async function handleApproveIds(ids: string[]) {
-    if (ids.length === 0) return
+    if (readOnly || ids.length === 0) return
     setProcessingIds((prev) => [...prev, ...ids])
     try {
       const supabase = createClient()
@@ -192,7 +194,7 @@ export function ApprovalsQueue({
 
   async function handleConfirmReject(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!rejectingEntry) return
+    if (readOnly || !rejectingEntry) return
 
     setSubmittingReject(true)
     try {
@@ -227,6 +229,7 @@ export function ApprovalsQueue({
   }
 
   function openEditDialog(entry: CostEntryWithSite) {
+    if (readOnly) return
     setEditingEntry(entry)
     setEditDate(entry.work_date)
     setEditCategory(entry.category)
@@ -238,7 +241,7 @@ export function ApprovalsQueue({
 
   async function handleSaveEdit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!editingEntry) return
+    if (readOnly || !editingEntry) return
 
     if (!editDescription.trim()) {
       toast.error("Description is required.")
@@ -301,6 +304,7 @@ export function ApprovalsQueue({
   }
 
   async function handleDeleteEntry(entry: CostEntryWithSite) {
+    if (readOnly) return
     setProcessingIds((prev) => [...prev, entry.id])
     try {
       const supabase = createClient()
@@ -394,7 +398,7 @@ export function ApprovalsQueue({
               </SelectContent>
             </Select>
 
-            {filteredEntries.length > 0 && (
+            {filteredEntries.length > 0 && !readOnly && (
               <Button
                 type="button"
                 variant="outline"
@@ -409,7 +413,7 @@ export function ApprovalsQueue({
             )}
           </div>
 
-          {filteredEntries.length > 0 && (
+          {filteredEntries.length > 0 && !readOnly && (
             <Button
               type="button"
               size="sm"
@@ -432,7 +436,9 @@ export function ApprovalsQueue({
         <CardHeader className="border-b border-border/70 pb-4">
           <CardTitle className="text-base">Pending Cost Entries</CardTitle>
           <CardDescription>
-            Approve, reject, edit, or delete entries across all sites
+            {readOnly
+              ? "Pending cost entries across all sites (read-only demo)"
+              : "Approve, reject, edit, or delete entries across all sites"}
           </CardDescription>
         </CardHeader>
 
@@ -469,7 +475,7 @@ export function ApprovalsQueue({
                           <input
                             type="checkbox"
                             checked={isSelected}
-                            disabled={isBusy}
+                            disabled={readOnly || isBusy}
                             onChange={() => toggleSelect(entry.id)}
                             aria-label={`Select ${entry.description}`}
                             className="mt-0.5 size-4 shrink-0 cursor-pointer accent-safety"
@@ -517,7 +523,7 @@ export function ApprovalsQueue({
                           <Button
                             type="button"
                             size="sm"
-                            disabled={isBusy}
+                            disabled={readOnly || isBusy}
                             onClick={() => handleApproveIds([entry.id])}
                             className="h-8 gap-1 bg-emerald-600 text-xs text-white hover:bg-emerald-700"
                           >
@@ -532,7 +538,7 @@ export function ApprovalsQueue({
                             type="button"
                             variant="outline"
                             size="sm"
-                            disabled={isBusy}
+                            disabled={readOnly || isBusy}
                             onClick={() => {
                               setRejectingEntry(entry)
                               setRejectionReason("")
@@ -549,7 +555,7 @@ export function ApprovalsQueue({
                             type="button"
                             variant="ghost"
                             size="icon"
-                            disabled={isBusy}
+                            disabled={readOnly || isBusy}
                             onClick={() => openEditDialog(entry)}
                             aria-label={`Edit ${entry.description}`}
                             className="size-8"
@@ -560,7 +566,7 @@ export function ApprovalsQueue({
                             type="button"
                             variant="ghost"
                             size="icon"
-                            disabled={isBusy}
+                            disabled={readOnly || isBusy}
                             onClick={() => handleDeleteEntry(entry)}
                             aria-label={`Delete ${entry.description}`}
                             className="size-8 text-destructive"
@@ -586,6 +592,7 @@ export function ApprovalsQueue({
                             filteredEntries.length > 0 &&
                             selectedVisibleIds.length === filteredEntries.length
                           }
+                          disabled={readOnly}
                           onChange={toggleSelectAllVisible}
                           aria-label="Select all pending entries"
                           className="size-4 cursor-pointer accent-safety"
@@ -614,7 +621,7 @@ export function ApprovalsQueue({
                             <input
                               type="checkbox"
                               checked={isSelected}
-                              disabled={isBusy}
+                              disabled={readOnly || isBusy}
                               onChange={() => toggleSelect(entry.id)}
                               aria-label={`Select ${entry.description}`}
                               className="size-4 cursor-pointer accent-safety"
@@ -661,7 +668,7 @@ export function ApprovalsQueue({
                               <Button
                                 type="button"
                                 size="sm"
-                                disabled={isBusy}
+                                disabled={readOnly || isBusy}
                                 onClick={() => handleApproveIds([entry.id])}
                                 className="h-8 gap-1 bg-emerald-600 px-2.5 text-xs text-white hover:bg-emerald-700"
                               >
@@ -676,7 +683,7 @@ export function ApprovalsQueue({
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                disabled={isBusy}
+                                disabled={readOnly || isBusy}
                                 onClick={() => {
                                   setRejectingEntry(entry)
                                   setRejectionReason("")
@@ -690,7 +697,7 @@ export function ApprovalsQueue({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                disabled={isBusy}
+                                disabled={readOnly || isBusy}
                                 onClick={() => openEditDialog(entry)}
                                 aria-label={`Edit ${entry.description}`}
                                 className="size-8 text-muted-foreground hover:text-foreground"
@@ -701,7 +708,7 @@ export function ApprovalsQueue({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                disabled={isBusy}
+                                disabled={readOnly || isBusy}
                                 onClick={() => handleDeleteEntry(entry)}
                                 aria-label={`Delete ${entry.description}`}
                                 className="size-8 text-muted-foreground hover:text-destructive"

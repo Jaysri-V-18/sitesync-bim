@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { isManagerNavigationRole } from "@/lib/sitesync"
 import { createClient } from "@/lib/supabase/server"
 
 async function NoAccessContent() {
@@ -31,7 +32,7 @@ async function NoAccessContent() {
     .eq("id", user.id)
     .maybeSingle()
 
-  const isManager = profile?.role === "manager"
+  const isManager = isManagerNavigationRole(profile?.role)
   const primaryHref = isManager
     ? "/dashboard"
     : profile?.assigned_site_id

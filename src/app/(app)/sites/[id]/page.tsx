@@ -16,7 +16,11 @@ import {
   formatShortDate,
   getCurrentTimestampMs,
   getFileDisplayName,
+  isDemoManagerRole,
   isImagePath,
+  isManagerNavigationRole,
+  isRealManagerRole,
+  maskEmail,
   parseSiteFilePaths,
   resolveEngineerPermissions,
   roundCurrency,
@@ -110,14 +114,16 @@ async function SiteDetailContent({
     (typeof user.user_metadata?.role === "string"
       ? user.user_metadata.role
       : "engineer")
-  const isManager = role === "manager"
+  const canViewManager = isManagerNavigationRole(role)
+  const isRealManager = isRealManagerRole(role)
+  const isDemoManager = isDemoManagerRole(role)
   const permissions = resolveEngineerPermissions(
     profile,
-    isManager || !permissionsMigrated
+    isRealManager || (!isDemoManager && !permissionsMigrated)
   )
 
   // Enforce engineer permission: can only open their assigned site
-  if (!isManager) {
+  if (!canViewManager) {
     if (!profile?.assigned_site_id) {
       redirect("/sites")
     }
@@ -172,7 +178,7 @@ async function SiteDetailContent({
       .eq("site_id", siteId)
       .order("work_date", { ascending: false })
       .order("created_at", { ascending: false }),
-    isManager
+    canViewManager
       ? supabase
           .from("profiles")
           .select(
@@ -181,7 +187,7 @@ async function SiteDetailContent({
           .eq("role", "engineer")
           .order("full_name", { ascending: true })
       : Promise.resolve({ data: [] as ProfileRecord[], error: null }),
-    isManager
+    canViewManager
       ? supabase
           .from("sites")
           .select("id, name")
@@ -381,7 +387,7 @@ async function SiteDetailContent({
     : normalizeTab(query.tab)
 
   let resolvedEngineers = (engineersResult.data ?? []) as ProfileRecord[]
-  if (isManager && engineersResult.error) {
+  if (canViewManager && engineersResult.error) {
     const { data: fallbackEngineers } = await supabase
       .from("profiles")
       .select("id, full_name, email, role, assigned_site_id, created_at")
@@ -390,11 +396,23 @@ async function SiteDetailContent({
     resolvedEngineers = (fallbackEngineers ?? []) as ProfileRecord[]
   }
 
+  const sanitizedEngineers = isDemoManager
+    ? resolvedEngineers.map((eng) => ({
+        ...eng,
+        email: maskEmail(eng.email),
+      }))
+    : resolvedEngineers
+
+  const sanitizedProfile =
+    profile && isDemoManager
+      ? { ...profile, email: maskEmail(profile.email) }
+      : profile
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="space-y-2">
-        {isManager && (
+        {canViewManager && (
           <Button
             variant="ghost"
             size="sm"
@@ -440,11 +458,13 @@ async function SiteDetailContent({
         costEntries={costEntriesWithAuthor}
         workCostMigrationNotice={workCostMigrationNotice}
         openIssuesCount={openIssuesCount}
-        isManager={isManager}
+        isManager={isRealManager}
+        canViewAllTeam={canViewManager}
+        isDemoManager={isDemoManager}
         permissions={permissions}
-        engineers={resolvedEngineers}
+        engineers={sanitizedEngineers}
         sitesList={(sitesListResult.data ?? []) as SiteSummary[]}
-        currentUserProfile={profile}
+        currentUserProfile={sanitizedProfile}
         ifcSignedUrl={ifcSignedUrl}
         renderedAtMs={renderedAtMs}
         initialTab={initialTab}

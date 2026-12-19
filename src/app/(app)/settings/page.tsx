@@ -7,10 +7,14 @@ import { Skeleton } from "@/components/ui/skeleton"
 import {
   DEFAULT_APP_SETTINGS,
   DEFAULT_NOTIFICATION_PREFERENCES,
+  isDemoManagerRole,
+  isManagerNavigationRole,
+  maskEmail,
   resolveEngineerPermissions,
   type AppSettingsRecord,
   type NotificationPreferences,
   type ProfileRecord,
+  type UserRole,
 } from "@/lib/sitesync"
 import { createClient } from "@/lib/supabase/server"
 
@@ -85,20 +89,28 @@ async function SettingsContent() {
     }
   }
 
-  const role: "manager" | "engineer" =
-    (profile?.role ?? user.user_metadata?.role) === "manager"
+  const rawRole = profile?.role ?? user.user_metadata?.role
+  const role: UserRole =
+    rawRole === "manager"
       ? "manager"
-      : "engineer"
-  const isManager = role === "manager"
-  const email = user.email ?? profile?.email ?? ""
+      : rawRole === "demo_manager"
+        ? "demo_manager"
+        : "engineer"
+  const isManagerView = isManagerNavigationRole(role)
+  const isDemoManager = isDemoManagerRole(role)
+  const rawEmail = user.email ?? profile?.email ?? ""
+  const displayEmail = isDemoManager ? maskEmail(rawEmail) : rawEmail
   const metaName =
     typeof user.user_metadata?.full_name === "string"
       ? user.user_metadata.full_name
       : ""
   const fullName =
-    profile?.full_name || metaName || email.split("@")[0] || "User"
+    profile?.full_name || metaName || rawEmail.split("@")[0] || "User"
 
-  const permissions = resolveEngineerPermissions(profile, isManager)
+  const permissions = resolveEngineerPermissions(
+    profile,
+    role === "manager"
+  )
 
   const initialNotifications: NotificationPreferences = {
     notify_critical_issues:
@@ -133,7 +145,7 @@ async function SettingsContent() {
       .select("id, company_name, budget_warn_percent, budget_limit_percent")
       .eq("id", 1)
       .maybeSingle(),
-    isManager
+    isManagerView
       ? supabase
           .from("cost_entries")
           .select("id", { count: "exact", head: true })
@@ -160,15 +172,21 @@ async function SettingsContent() {
 
   const configuredDemoEmail =
     process.env.NEXT_PUBLIC_DEMO_EMAIL?.trim().toLowerCase() ?? ""
+  const configuredDemoManagerEmail =
+    process.env.NEXT_PUBLIC_DEMO_MANAGER_EMAIL?.trim().toLowerCase() ?? ""
   const serverIsDemoAccount = Boolean(
-    profile?.is_demo_account ||
-      (configuredDemoEmail && email.trim().toLowerCase() === configuredDemoEmail)
+    isDemoManager ||
+      profile?.is_demo_account ||
+      (configuredDemoEmail &&
+        rawEmail.trim().toLowerCase() === configuredDemoEmail) ||
+      (configuredDemoManagerEmail &&
+        rawEmail.trim().toLowerCase() === configuredDemoManagerEmail)
   )
 
   return (
     <ProfileSettingsForm
       userId={user.id}
-      email={email}
+      email={displayEmail}
       initialFullName={fullName}
       role={role}
       assignedSiteId={assignedSiteId}

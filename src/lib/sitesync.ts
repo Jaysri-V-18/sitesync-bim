@@ -11,7 +11,29 @@ export type CostCategory =
   | "subcontractor"
   | "other"
 
-export type UserRole = "manager" | "engineer"
+export type UserRole = "manager" | "engineer" | "demo_manager"
+
+export function isManagerNavigationRole(role?: string | null): boolean {
+  return role === "manager" || role === "demo_manager"
+}
+
+export function isRealManagerRole(role?: string | null): boolean {
+  return role === "manager"
+}
+
+export function isDemoManagerRole(role?: string | null): boolean {
+  return role === "demo_manager"
+}
+
+export function maskEmail(email?: string | null): string {
+  const trimmed = (email ?? "").trim()
+  if (!trimmed) return ""
+  const atIndex = trimmed.indexOf("@")
+  if (atIndex <= 0) return "***"
+  const local = trimmed.slice(0, atIndex)
+  const domain = trimmed.slice(atIndex + 1)
+  return `${local[0]}***@${domain}`
+}
 
 export type EngineerPermissionKey =
   | "can_manage_costs"
@@ -692,6 +714,9 @@ export function resolveEngineerPermissions(
   profile?: Partial<ProfileRecord> | null,
   isManager = false
 ): EngineerPermissions {
+  if (profile?.role === "demo_manager") {
+    return { ...ALL_PERMISSIONS_OFF }
+  }
   if (isManager || profile?.role === "manager") {
     return { ...ALL_PERMISSIONS_ON }
   }

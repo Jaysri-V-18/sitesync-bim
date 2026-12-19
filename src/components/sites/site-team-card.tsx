@@ -42,6 +42,7 @@ interface SiteTeamCardProps {
   siteId: string
   siteName: string
   isManager: boolean
+  readOnly?: boolean
   engineers: ProfileRecord[]
   sitesList: SiteSummary[]
   currentUserProfile: ProfileRecord | null
@@ -65,6 +66,7 @@ export function SiteTeamCard({
   siteId,
   siteName,
   isManager,
+  readOnly = false,
   engineers,
   sitesList,
   currentUserProfile,
@@ -158,7 +160,7 @@ export function SiteTeamCard({
             </CardDescription>
           </div>
 
-          {isManager && (
+          {isManager && !readOnly && (
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger
                 render={
@@ -336,7 +338,7 @@ export function SiteTeamCard({
                     </div>
                   </div>
 
-                  {isManager && (
+                  {isManager && !readOnly && (
                     <Button
                       type="button"
                       variant="outline"

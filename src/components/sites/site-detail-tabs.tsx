@@ -47,6 +47,8 @@ interface SiteDetailTabsProps {
   workCostMigrationNotice?: string | null
   openIssuesCount: number
   isManager: boolean
+  canViewAllTeam?: boolean
+  isDemoManager?: boolean
   permissions: EngineerPermissions
   engineers: ProfileRecord[]
   sitesList: SiteSummary[]
@@ -70,6 +72,8 @@ export function SiteDetailTabs({
   workCostMigrationNotice = null,
   openIssuesCount,
   isManager,
+  canViewAllTeam = isManager,
+  isDemoManager = false,
   permissions,
   engineers,
   sitesList,
@@ -196,6 +200,7 @@ export function SiteDetailTabs({
           openIssuesCount={openIssuesCount}
           updatesCount={updates.length}
           isManager={isManager}
+          canViewAllTeam={canViewAllTeam}
           canUpdateProgress={permissions.can_update_progress}
           engineers={engineers}
           sitesList={sitesList}
@@ -224,6 +229,7 @@ export function SiteDetailTabs({
           initialBudget={Number(site.budget ?? 0)}
           currentUserId={currentUserId}
           isManager={isManager}
+          readOnlyDemo={isDemoManager}
           canManageCosts={permissions.can_manage_costs}
           costs={costEntries}
           migrationNotice={workCostMigrationNotice}

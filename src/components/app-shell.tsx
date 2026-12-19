@@ -24,9 +24,12 @@ import {
 import { cn } from "@/lib/utils"
 import {
   ALL_PERMISSIONS_OFF,
+  isManagerNavigationRole,
+  maskEmail,
   resolveEngineerPermissions,
   type EngineerPermissions,
   type ProfileRecord,
+  type UserRole,
 } from "@/lib/sitesync"
 import { createClient } from "@/lib/supabase/client"
 import { GuidedTour } from "@/components/guided-tour"
@@ -96,7 +99,7 @@ function getSectionTitle(pathname: string): string {
 
 interface SidebarNavProps {
   collapsed?: boolean
-  role: "manager" | "engineer" | null
+  role: UserRole | null
   pendingApprovalsCount?: number
   onNavigate?: () => void
 }
@@ -140,7 +143,7 @@ function SidebarNav({
 }: SidebarNavProps) {
   const pathname = usePathname()
   const visibleItems = NAV_ITEMS.filter(
-    (item) => !item.managerOnly || role === "manager"
+    (item) => !item.managerOnly || isManagerNavigationRole(role)
   )
 
   return (
@@ -223,7 +226,7 @@ interface UserSummary {
   id: string | null
   name: string
   email: string
-  role: "manager" | "engineer" | null
+  role: UserRole | null
   roleLabel: string
   initials: string
   assignedSiteId: string | null
@@ -241,7 +244,9 @@ function getInitials(name: string, email: string): string {
 }
 
 function formatRoleLabel(role: string | undefined): string {
-  return role === "manager" ? "Manager" : "Site Engineer"
+  if (role === "manager") return "Manager"
+  if (role === "demo_manager") return "Manager (Demo)"
+  return "Site Engineer"
 }
 
 function TopBarSectionTitle() {
@@ -309,7 +314,7 @@ function TourController({
     onCloseMobileDrawer()
     if (!userSummary.role) return
 
-    if (userSummary.role === "manager" && pathname !== "/dashboard") {
+    if (isManagerNavigationRole(userSummary.role) && pathname !== "/dashboard") {
       setPendingTourStart(true)
       router.push("/dashboard")
       return
@@ -347,7 +352,7 @@ function TourController({
   React.useEffect(() => {
     if (!pendingTourStart || !userSummary.role) return
     const readyForManager =
-      userSummary.role === "manager" && pathname === "/dashboard"
+      isManagerNavigationRole(userSummary.role) && pathname === "/dashboard"
     const readyForEngineer =
       userSummary.role === "engineer" &&
       (!userSummary.assignedSiteId ||
@@ -383,7 +388,7 @@ function TourController({
     }
 
     const onTourLandingRoute =
-      userSummary.role === "manager"
+      isManagerNavigationRole(userSummary.role)
         ? pathname === "/dashboard"
         : userSummary.assignedSiteId
           ? pathname.startsWith(`/sites/${userSummary.assignedSiteId}`)
@@ -419,7 +424,13 @@ function TourController({
       <GuidedTour
         open={tourOpen}
         onClose={handleCloseTour}
-        role={userSummary.role}
+        role={
+          userSummary.role
+            ? isManagerNavigationRole(userSummary.role)
+              ? "manager"
+              : "engineer"
+            : null
+        }
         assignedSiteId={userSummary.assignedSiteId}
         permissions={userSummary.permissions}
       />
@@ -487,21 +498,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (!active) return
 
       const email = user.email ?? ""
-      const resolvedRole: "manager" | "engineer" =
-        (profile?.role ?? metaRole) === "manager" ? "manager" : "engineer"
+      const rawRole = profile?.role ?? metaRole
+      const resolvedRole: UserRole =
+        rawRole === "manager"
+          ? "manager"
+          : rawRole === "demo_manager"
+            ? "demo_manager"
+            : "engineer"
       const name = profile?.full_name || metaName || email.split("@")[0] || "User"
       const roleLabel = formatRoleLabel(resolvedRole)
       const initials = getInitials(name, email)
       const assignedSiteId = profile?.assigned_site_id ?? null
       const resolvedPermissions = resolveEngineerPermissions(
         profile,
-        resolvedRole === "manager" || !permissionsMigrated
+        resolvedRole === "manager" ||
+          (resolvedRole === "engineer" && !permissionsMigrated)
       )
 
       setUserSummary({
         id: user.id,
         name,
-        email,
+        email: resolvedRole === "demo_manager" ? maskEmail(email) : email,
         role: resolvedRole,
         roleLabel,
         initials,
@@ -568,7 +585,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [supabase])
 
   React.useEffect(() => {
-    if (userSummary.role !== "manager" || !userSummary.id) {
+    if (!isManagerNavigationRole(userSummary.role) || !userSummary.id) {
       return
     }
 
@@ -814,6 +831,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Main Content */}
         <main className="flex-1 overflow-y-auto">
+          {userSummary.role === "demo_manager" && (
+            <div
+              role="status"
+              className="border-b border-amber-500/35 bg-amber-500/12 px-4 py-2 text-center text-xs font-medium text-amber-950 dark:bg-amber-500/15 dark:text-amber-200"
+            >
+              You are viewing a read-only manager demo.
+            </div>
+          )}
           <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
             {children}
           </div>
