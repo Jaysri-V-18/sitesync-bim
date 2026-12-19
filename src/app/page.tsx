@@ -1,4 +1,5 @@
 import { Suspense } from "react"
+import Image from "next/image"
 import Link from "next/link"
 import { connection } from "next/server"
 import {
@@ -6,18 +7,29 @@ import {
   ArrowRight,
   BellRing,
   Box,
+  Briefcase,
   Building2,
   CheckCircle2,
   ClipboardCheck,
+  HardHat,
+  HelpCircle,
   LayoutDashboard,
   Layers,
   ShieldCheck,
+  UserCheck,
 } from "lucide-react"
+import {
+  BrowserFrame,
+  CostBudgetPreview,
+  EngineerPermissionsPreview,
+} from "@/components/landing/action-previews"
+import { TryDemoButton } from "@/components/landing/try-demo-button"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
+  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -53,13 +65,34 @@ const FEATURES = [
     icon: BellRing,
     title: "Live Real-time Notifications",
     description:
-      "Managers receive instant alerts for critical issues and daily reports, while engineers are notified immediately when issue statuses update.",
+      "Managers receive instant alerts for critical issues, daily reports, and budget thresholds, while engineers are notified on status updates.",
   },
   {
     icon: ShieldCheck,
     title: "Role-Based Site Access",
     description:
-      "Row-Level Security keeps project managers across the full portfolio while scoping site engineers strictly to their assigned construction sites.",
+      "Granular per-engineer permissions and Row-Level Security keep project managers in control while scoping site engineers to their assigned sites.",
+  },
+] as const
+
+const AUDIENCES = [
+  {
+    icon: Briefcase,
+    title: "Project managers",
+    description:
+      "See every site's progress, budget used, and critical issues in one portfolio view—and export weekly client PDFs in one click.",
+  },
+  {
+    icon: HardHat,
+    title: "Site engineers",
+    description:
+      "Log daily work, snap site photos, submit daily reports, and pin defects on the 3D BIM model right from a phone on site.",
+  },
+  {
+    icon: UserCheck,
+    title: "Clients",
+    description:
+      "Stay updated with clear completion percentages, structured weekly PDF summaries with site photos, and transparent cost tracking.",
   },
 ] as const
 
@@ -68,23 +101,54 @@ const STEPS = [
     step: "01",
     title: "Set up sites & upload IFC models",
     description:
-      "Project managers register construction sites, upload the building's .ifc model, and assign site engineers from the Team directory.",
+      "Project managers register construction sites, upload the building's .ifc model, set budgets, and assign site engineers.",
   },
   {
     step: "02",
     title: "Capture field updates & 3D issues",
     description:
-      "Site engineers submit daily reports, mobile progress photos, and defects pinned directly to BIM elements in the 3D viewer.",
+      "Site engineers submit daily work logs, costs, mobile progress photos, and defects pinned directly to 3D elements.",
   },
   {
     step: "03",
     title: "Track analytics, alerts & weekly PDFs",
     description:
-      "Review progress trends and issue velocity on the Reports dashboard, receive real-time alerts, and export weekly PDF summaries.",
+      "Review progress trends, cost vs. budget charts, and real-time alerts, then export weekly PDF summaries.",
   },
 ] as const
 
-async function AuthActionButtons({ size = "default" }: { size?: "default" | "lg" }) {
+const FAQS = [
+  {
+    question: "What is BIM?",
+    answer:
+      "BIM (Building Information Modeling) is a 3D digital model of a building stored in an .ifc file. In SiteSync BIM, you can view that 3D model in your browser, click walls or beams to inspect their details, and pin site issues directly onto them.",
+  },
+  {
+    question: "Can engineers edit everything?",
+    answer:
+      "No. New engineers start with view-only access. The project manager chooses which of the six permissions (Costs, Reports, Daily Log, Photos & Files, Issues, and Progress) each engineer can edit.",
+  },
+  {
+    question: "Does it work on a phone?",
+    answer:
+      "Yes. SiteSync BIM is built for mobile browsers as well as desktop, so engineers can log daily work, upload camera photos, check costs, and inspect 3D models right from the field.",
+  },
+  {
+    question: "Is my data secure?",
+    answer:
+      "Yes. All logins use Supabase authentication, files live in private storage accessed via short-lived signed links, and database Row-Level Security ensures users only see and edit what their role allows.",
+  },
+] as const
+
+async function AuthActionButtons({
+  size = "default",
+  includeDemo = false,
+  align = "left",
+}: {
+  size?: "default" | "lg"
+  includeDemo?: boolean
+  align?: "left" | "center"
+}) {
   await connection()
   let isAuthenticated = false
 
@@ -113,7 +177,13 @@ async function AuthActionButtons({ size = "default" }: { size?: "default" | "lg"
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2.5">
+    <div
+      className={
+        align === "center"
+          ? "flex flex-wrap items-start justify-center gap-2.5"
+          : "flex flex-wrap items-start gap-2.5"
+      }
+    >
       <Button
         size={size}
         variant="outline"
@@ -131,15 +201,25 @@ async function AuthActionButtons({ size = "default" }: { size?: "default" | "lg"
         <span>Sign up</span>
         <ArrowRight className="size-4" />
       </Button>
+      {includeDemo && (
+        <TryDemoButton
+          size={size}
+          showNote
+          noteAlign={align === "center" ? "center" : "left"}
+        />
+      )}
     </div>
   )
 }
 
-function NavActionsFallback() {
+function NavActionsFallback({ includeDemo = false }: { includeDemo?: boolean }) {
   return (
     <div className="flex items-center gap-2">
       <div className="h-9 w-16 animate-pulse rounded-lg bg-muted" />
       <div className="h-9 w-20 animate-pulse rounded-lg bg-muted" />
+      {includeDemo && (
+        <div className="h-9 w-28 animate-pulse rounded-lg bg-muted" />
+      )}
     </div>
   )
 }
@@ -192,23 +272,23 @@ export default function LandingPage() {
               </h1>
 
               <p className="max-w-xl text-base text-muted-foreground sm:text-lg">
-                SiteSync BIM brings project managers and field engineers together in one workspace — combining multi-site progress tracking, daily site reports, interactive IFC 3D models, and real-time issue alerts.
+                SiteSync BIM brings project managers and field engineers together in one workspace — combining multi-site progress tracking, daily work &amp; cost logs, interactive 3D IFC models, and real-time issue alerts.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Suspense fallback={<NavActionsFallback />}>
-                  <AuthActionButtons size="lg" />
+              <div className="pt-1">
+                <Suspense fallback={<NavActionsFallback includeDemo />}>
+                  <AuthActionButtons size="lg" includeDemo />
                 </Suspense>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs text-muted-foreground sm:text-sm">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs text-muted-foreground sm:text-sm">
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="size-4 text-emerald-500" />
                   Client-side IFC parsing
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="size-4 text-emerald-500" />
-                  Mobile camera uploads
+                  Daily costs &amp; budgets
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="size-4 text-emerald-500" />
@@ -260,10 +340,10 @@ export default function LandingPage() {
                   <div className="rounded-xl border border-border/80 bg-muted/35 p-3">
                     <div className="flex items-center justify-between font-medium">
                       <span>Daily Report Submitted</span>
-                      <span className="text-muted-foreground">42 workers</span>
+                      <span className="text-muted-foreground">62 workers</span>
                     </div>
                     <p className="mt-1 text-muted-foreground">
-                      Poured 38 m³ M40 concrete on Level 6 deck • Clear weather.
+                      Poured 42.5 m³ M40 concrete on Level 12 shear walls • Clear weather.
                     </p>
                   </div>
                 </div>
@@ -272,32 +352,130 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Features */}
-        <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-18">
+        {/* See It In Action */}
+        <section
+          aria-labelledby="see-in-action-heading"
+          className="border-b border-border bg-muted/20"
+        >
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-18">
+            <div className="mb-10 max-w-2xl space-y-2">
+              <p className="text-xs font-semibold tracking-wider text-safety uppercase">
+                See It In Action
+              </p>
+              <h2
+                id="see-in-action-heading"
+                className="text-2xl font-bold tracking-tight sm:text-3xl"
+              >
+                Everything your construction team sees on day one
+              </h2>
+              <p className="text-sm text-muted-foreground sm:text-base">
+                Real screens from the SiteSync BIM workspace—from portfolio tracking and 3D model pinning to daily budgets and engineer permissions.
+              </p>
+            </div>
+
+            <div className="grid gap-6 md:grid-cols-2">
+              {/* Card 1: Dashboard Screenshot */}
+              <Card className="flex flex-col overflow-hidden">
+                <CardContent className="flex-1 p-4 pb-3">
+                  <BrowserFrame urlLabel="sitesync-bim.app/dashboard">
+                    <div className="relative aspect-[16/10] w-full bg-muted">
+                      <Image
+                        src="/screenshots/dashboard.png"
+                        alt="SiteSync BIM multi-site operations dashboard showing site cards and issue counts"
+                        fill
+                        loading="lazy"
+                        sizes="(max-width: 768px) 100vw, 50vw"
+                        className="object-cover object-top"
+                      />
+                    </div>
+                  </BrowserFrame>
+                </CardContent>
+                <CardHeader className="pt-1 pb-4">
+                  <CardTitle className="text-base">
+                    One dashboard for every site
+                  </CardTitle>
+                </CardHeader>
+              </Card>
+
+              {/* Card 2: 3D Model Screenshot */}
+              <Card className="flex flex-col overflow-hidden">
+                <CardContent className="flex-1 p-4 pb-3">
+                  <BrowserFrame urlLabel="sitesync-bim.app/sites/model">
+                    <div className="relative aspect-[16/10] w-full bg-muted">
+                      <Image
+                        src="/screenshots/3d-model.png"
+                        alt="SiteSync BIM 3D IFC viewer with issues pinned to building elements"
+                        fill
+                        loading="lazy"
+                        sizes="(max-width: 768px) 100vw, 50vw"
+                        className="object-cover object-top"
+                      />
+                    </div>
+                  </BrowserFrame>
+                </CardContent>
+                <CardHeader className="pt-1 pb-4">
+                  <CardTitle className="text-base">
+                    Pin defects on the 3D model
+                  </CardTitle>
+                </CardHeader>
+              </Card>
+
+              {/* Card 3: Cost & Budget Preview (Code) */}
+              <Card className="flex flex-col overflow-hidden">
+                <CardContent className="flex-1 p-4 pb-3">
+                  <CostBudgetPreview />
+                </CardContent>
+                <CardHeader className="pt-1 pb-4">
+                  <CardTitle className="text-base">
+                    Track daily cost against budget
+                  </CardTitle>
+                </CardHeader>
+              </Card>
+
+              {/* Card 4: Engineer Permissions Preview (Code) */}
+              <Card className="flex flex-col overflow-hidden">
+                <CardContent className="flex-1 p-4 pb-3">
+                  <EngineerPermissionsPreview />
+                </CardContent>
+                <CardHeader className="pt-1 pb-4">
+                  <CardTitle className="text-base">
+                    Choose what each engineer can edit
+                  </CardTitle>
+                </CardHeader>
+              </Card>
+            </div>
+          </div>
+        </section>
+
+        {/* Who Is It For */}
+        <section
+          aria-labelledby="who-is-it-for-heading"
+          className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-18"
+        >
           <div className="mb-10 max-w-2xl space-y-2">
             <p className="text-xs font-semibold tracking-wider text-safety uppercase">
-              Platform Capabilities
+              Who Is It For
             </p>
-            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Built for real construction teams in the office and on site
+            <h2
+              id="who-is-it-for-heading"
+              className="text-2xl font-bold tracking-tight sm:text-3xl"
+            >
+              Built for every stakeholder on a construction project
             </h2>
-            <p className="text-sm text-muted-foreground sm:text-base">
-              Everything required to coordinate schedules, field inspections, and 3D building models across multiple active projects.
-            </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((feature) => {
-              const Icon = feature.icon
+          <div className="grid gap-5 md:grid-cols-3">
+            {AUDIENCES.map((item) => {
+              const Icon = item.icon
               return (
-                <Card key={feature.title} className="h-full">
+                <Card key={item.title} className="h-full">
                   <CardHeader>
                     <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-navy/10 text-navy dark:bg-safety/15 dark:text-safety">
                       <Icon className="size-5" />
                     </div>
-                    <CardTitle className="text-base">{feature.title}</CardTitle>
+                    <CardTitle className="text-base">{item.title}</CardTitle>
                     <CardDescription className="text-sm leading-relaxed">
-                      {feature.description}
+                      {item.description}
                     </CardDescription>
                   </CardHeader>
                 </Card>
@@ -306,8 +484,44 @@ export default function LandingPage() {
           </div>
         </section>
 
+        {/* Capabilities */}
+        <section className="border-t border-border bg-muted/20">
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-18">
+            <div className="mb-10 max-w-2xl space-y-2">
+              <p className="text-xs font-semibold tracking-wider text-safety uppercase">
+                Platform Capabilities
+              </p>
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                Built for real construction teams in the office and on site
+              </h2>
+              <p className="text-sm text-muted-foreground sm:text-base">
+                Everything required to coordinate schedules, field inspections, budgets, and 3D building models across multiple active projects.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {FEATURES.map((feature) => {
+                const Icon = feature.icon
+                return (
+                  <Card key={feature.title} className="h-full">
+                    <CardHeader>
+                      <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-navy/10 text-navy dark:bg-safety/15 dark:text-safety">
+                        <Icon className="size-5" />
+                      </div>
+                      <CardTitle className="text-base">{feature.title}</CardTitle>
+                      <CardDescription className="text-sm leading-relaxed">
+                        {feature.description}
+                      </CardDescription>
+                    </CardHeader>
+                  </Card>
+                )
+              })}
+            </div>
+          </div>
+        </section>
+
         {/* How It Works */}
-        <section className="border-t border-border bg-muted/25">
+        <section className="border-t border-border">
           <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-18">
             <div className="mb-10 max-w-2xl space-y-2">
               <p className="text-xs font-semibold tracking-wider text-safety uppercase">
@@ -335,6 +549,68 @@ export default function LandingPage() {
                   </p>
                 </div>
               ))}
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section
+          aria-labelledby="faq-heading"
+          className="border-t border-border bg-muted/20"
+        >
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-18">
+            <div className="mb-8 max-w-2xl space-y-2">
+              <p className="text-xs font-semibold tracking-wider text-safety uppercase">
+                FAQ
+              </p>
+              <h2
+                id="faq-heading"
+                className="text-2xl font-bold tracking-tight sm:text-3xl"
+              >
+                Common questions
+              </h2>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              {FAQS.map((faq) => (
+                <Card key={faq.question} className="h-full">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <HelpCircle className="size-4 shrink-0 text-safety" />
+                      <span>{faq.question}</span>
+                    </CardTitle>
+                    <CardDescription className="pt-1 text-sm leading-relaxed text-muted-foreground">
+                      {faq.answer}
+                    </CardDescription>
+                  </CardHeader>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Bottom Call-To-Action */}
+        <section className="border-t border-border bg-gradient-to-b from-muted/20 to-navy/[0.07] dark:to-navy/35">
+          <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 sm:py-16">
+            <div className="flex flex-col items-center gap-5 rounded-2xl border border-border bg-card px-5 py-10 text-center shadow-sm sm:px-10 sm:py-12">
+              <Badge
+                variant="outline"
+                className="border-safety/40 bg-safety/10 text-xs font-medium text-safety"
+              >
+                Ready to explore SiteSync BIM?
+              </Badge>
+              <h2 className="max-w-2xl text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                Bring your sites, budgets, and 3D models into one workspace
+              </h2>
+              <p className="max-w-xl text-sm text-muted-foreground sm:text-base">
+                Create your account in seconds, sign in to your team workspace, or jump straight into the live read-only site demo.
+              </p>
+
+              <div className="pt-1">
+                <Suspense fallback={<NavActionsFallback includeDemo />}>
+                  <AuthActionButtons size="lg" includeDemo align="center" />
+                </Suspense>
+              </div>
             </div>
           </div>
         </section>

@@ -1165,7 +1165,8 @@ export function SiteCostsTab({
                         COST_CATEGORY_META[entry.category] ??
                         COST_CATEGORY_META.other
                       const canModify =
-                        isManager || entry.created_by === currentUserId
+                        canManageCosts &&
+                        (isManager || entry.created_by === currentUserId)
                       const isDeleting = deletingId === entry.id
 
                       return (
