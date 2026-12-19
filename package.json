@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "setup:demo-manager": "node scripts/create-demo-accounts.mjs"
+    "setup:demo-manager": "node scripts/create-demo-accounts.mjs",
+    "test:security": "node tests/security.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
