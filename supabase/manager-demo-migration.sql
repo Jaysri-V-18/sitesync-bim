@@ -246,8 +246,9 @@ create trigger trg_block_demo_manager_notifications
   before insert or update or delete on public.notifications
   for each row execute function public.block_demo_manager_writes();
 
--- Update profile update guard so demo_manager is also blocked from modifying profile fields
--- and no authenticated user can ever change their own role.
+-- Update profile update guard so SQL Editor (auth.uid() is null) can promote
+-- demo_manager, while NO logged-in app user can ever change any user's role,
+-- and demo_manager / is_demo_account profiles cannot be edited through the API.
 create or replace function public.guard_profile_updates()
 returns trigger
 language plpgsql
@@ -255,31 +256,41 @@ security definer
 set search_path = public
 as $$
 declare
+  v_uid uuid;
   v_actor_role text;
 begin
-  if auth.uid() is null then
+  v_uid := auth.uid();
+
+  -- Allow trusted Supabase SQL Editor / admin sessions where auth.uid() is null
+  if v_uid is null then
+    if new.role = 'manager' then
+      new.notify_critical_issues := true;
+    end if;
     return new;
   end if;
 
   select role into v_actor_role
   from public.profiles
-  where id = auth.uid();
+  where id = v_uid;
 
-  if coalesce(old.is_demo_account, false) = true or old.role = 'demo_manager' then
-    if v_actor_role = 'demo_manager' or auth.uid() = old.id then
-      raise exception 'The demo account cannot be modified.';
-    end if;
+  if v_actor_role = 'demo_manager'
+    or coalesce(old.is_demo_account, false) = true
+    or old.role = 'demo_manager' then
+    raise exception 'The demo account can''t be changed.';
+  end if;
+
+  -- Never allow role or demo flag changes by any logged-in user
+  if new.role is distinct from old.role then
+    raise exception 'User roles cannot be modified through the application API.';
+  end if;
+
+  if new.is_demo_account is distinct from old.is_demo_account then
+    raise exception 'Demo account status cannot be modified through the application API.';
   end if;
 
   if v_actor_role <> 'manager' then
-    if new.role is distinct from old.role then
-      raise exception 'Only a manager can change user roles.';
-    end if;
     if new.assigned_site_id is distinct from old.assigned_site_id then
       raise exception 'Only a manager can assign sites.';
-    end if;
-    if new.is_demo_account is distinct from old.is_demo_account then
-      raise exception 'Only a manager can change demo account status.';
     end if;
     if new.can_manage_costs is distinct from old.can_manage_costs
       or new.can_submit_reports is distinct from old.can_submit_reports
@@ -289,16 +300,11 @@ begin
       or new.can_update_progress is distinct from old.can_update_progress then
       raise exception 'Only a manager can change engineer permissions.';
     end if;
-  else
-    -- Even a manager cannot change their own role via client requests
-    if auth.uid() = old.id and new.role is distinct from old.role then
-      raise exception 'You cannot change your own role.';
-    end if;
   end if;
 
   -- Managers cannot turn off critical issue alerts
-  if new.role = 'manager' and new.notify_critical_issues = false then
-    new.notify_critical_issues := true;
+  if new.role = 'manager' and new.notify_critical_issues is distinct from true then
+    raise exception 'Managers cannot turn off critical issue notifications.';
   end if;
 
   return new;
