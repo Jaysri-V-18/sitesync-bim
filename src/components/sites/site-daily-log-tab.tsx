@@ -48,6 +48,7 @@ import {
   formatInr,
   formatShortDate,
   getTodayIsoDate,
+  isApprovedCostEntry,
   sumRoundedCurrency,
   type CostEntryWithAuthor,
   type DailyTaskStatus,
@@ -118,6 +119,7 @@ export function SiteDailyLogTab({
     }
 
     for (const cost of costs) {
+      if (!isApprovedCostEntry(cost)) continue
       allDates.add(cost.work_date)
       costByDate.set(
         cost.work_date,

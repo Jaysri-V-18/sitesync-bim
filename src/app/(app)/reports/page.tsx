@@ -129,7 +129,7 @@ async function ReportsContent() {
     supabase
       .from("cost_entries")
       .select(
-        "id, site_id, work_date, category, description, amount, quantity, unit, created_by, created_at, profiles(full_name)"
+        "id, site_id, work_date, category, description, amount, quantity, unit, status, approved_by, approved_at, rejection_reason, created_by, created_at, profiles!created_by(full_name)"
       )
       .order("work_date", { ascending: false }),
   ])
@@ -140,7 +140,7 @@ async function ReportsContent() {
   let rawIssues = (issuesResult.data ?? []) as IssueRecord[]
   const historyRows = (historyResult.data ?? []) as ProgressHistoryRecord[]
   const rawTasks = (tasksResult.data ?? []) as DailyTaskRecord[]
-  const rawCosts = (costsResult.data ?? []) as CostEntryRecord[]
+  let rawCosts = (costsResult.data ?? []) as CostEntryRecord[]
   let migrationNotice: string | null = null
 
   if (sitesResult.error) {
@@ -189,8 +189,25 @@ async function ReportsContent() {
   }
 
   if ((tasksResult.error || costsResult.error) && !migrationNotice) {
-    migrationNotice =
-      "Run supabase/daily-work-costs-migration.sql in your Supabase SQL Editor to enable site budgets, daily tasks, and cost analytics."
+    if (costsResult.error) {
+      const fallbackCosts = await supabase
+        .from("cost_entries")
+        .select(
+          "id, site_id, work_date, category, description, amount, quantity, unit, created_by, created_at, profiles(full_name)"
+        )
+        .order("work_date", { ascending: false })
+      if (!fallbackCosts.error) {
+        rawCosts = (fallbackCosts.data ?? []) as CostEntryRecord[]
+        migrationNotice =
+          "Run supabase/cost-approval-migration.sql in your Supabase SQL Editor to enable cost entry approval filtering."
+      } else {
+        migrationNotice =
+          "Run supabase/daily-work-costs-migration.sql in your Supabase SQL Editor to enable site budgets, daily tasks, and cost analytics."
+      }
+    } else {
+      migrationNotice =
+        "Run supabase/daily-work-costs-migration.sql in your Supabase SQL Editor to enable site budgets, daily tasks, and cost analytics."
+    }
   }
 
   if (siteFatalError) {

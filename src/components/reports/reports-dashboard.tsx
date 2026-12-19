@@ -30,6 +30,7 @@ import {
   formatInr,
   formatShortDate,
   getLast7DaysCalendarWindow,
+  isApprovedCostEntry,
   ISSUE_SEVERITY_META,
   parseDailyReportData,
   roundCurrency,
@@ -327,11 +328,16 @@ export function ReportsDashboard({
     })
   }, [activeSites, updates, sevenDayStartIso, sevenDayEndIso])
 
-  // Charts 5 & 6: Spend per site and Budget vs Actual per site
+  const approvedCostEntries = React.useMemo(
+    () => costEntries.filter(isApprovedCostEntry),
+    [costEntries]
+  )
+
+  // Charts 5 & 6: Spend per site and Budget vs Actual per site (approved costs only)
   const siteCostComparisonData = React.useMemo(() => {
     return activeSites.map((site) => {
       const spent = sumRoundedCurrency(
-        costEntries
+        approvedCostEntries
           .filter((c) => c.site_id === site.id)
           .map((c) => Number(c.amount || 0))
       )
@@ -345,7 +351,7 @@ export function ReportsDashboard({
         budget,
       }
     })
-  }, [activeSites, costEntries])
+  }, [activeSites, approvedCostEntries])
 
   async function runPdfExport(targetSiteId: string) {
     const chosenSite = sites.find((s) => s.id === targetSiteId)
@@ -359,7 +365,9 @@ export function ReportsDashboard({
       const siteUpdates = updates.filter((u) => u.site_id === chosenSite.id)
       const siteIssues = issues.filter((i) => i.site_id === chosenSite.id)
       const siteTasks = dailyTasks.filter((t) => t.site_id === chosenSite.id)
-      const siteCosts = costEntries.filter((c) => c.site_id === chosenSite.id)
+      const siteCosts = approvedCostEntries.filter(
+        (c) => c.site_id === chosenSite.id
+      )
 
       await exportWeeklySiteSummaryPdf({
         site: chosenSite,

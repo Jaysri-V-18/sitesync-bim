@@ -40,6 +40,8 @@ alter table public.site_updates
 do $$
 declare
   v_manager_id uuid;
+  v_submitter_id uuid;
+  v_has_cost_status boolean;
   v_run_started_at timestamptz := clock_timestamp();
   v_site_chennai uuid := '11111111-1111-4111-8111-111111111101';
   v_site_bengaluru uuid := '11111111-1111-4111-8111-111111111102';
@@ -53,7 +55,9 @@ declare
     array['issues', 'trg_notify_critical_issue'],
     array['issues', 'trg_notify_issue_status'],
     array['site_updates', 'trg_notify_daily_report'],
-    array['cost_entries', 'trg_check_cost_entry_budget']
+    array['cost_entries', 'trg_check_cost_entry_budget'],
+    array['cost_entries', 'trg_guard_cost_entry_approval'],
+    array['cost_entries', 'trg_notify_cost_entry_approval']
   ];
   v_pair text[];
 begin
@@ -68,6 +72,20 @@ begin
   if v_manager_id is null then
     raise exception 'No manager profile found in public.profiles (role = ''manager''). Promote or create your manager profile first, then re-run supabase/seed.sql.';
   end if;
+
+  -- Prefer an existing engineer as submitter for pending/rejected demo costs
+  select coalesce(
+    (select id from public.profiles where role = 'engineer' order by created_at asc limit 1),
+    v_manager_id
+  ) into v_submitter_id;
+
+  select exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'cost_entries'
+      and column_name = 'status'
+  ) into v_has_cost_status;
 
   -- Pause notification, progress-history, and budget-alert triggers if present
   foreach v_pair slice 1 in array v_trigger_list loop
@@ -444,6 +462,57 @@ begin
     (v_site_coimbatore, current_date - 24, 'equipment',     'Bar cutting machine & plate compactor hire', 80000, 1, 'month', v_manager_id, true),
     (v_site_coimbatore, current_date - 25, 'labour',        'Weekend curing & bar yard crew payroll', 58000, 38, 'shifts', v_manager_id, true),
     (v_site_coimbatore, current_date - 27, 'other',         'Temporary water connection & safety signage', 17000, 1, 'lot', v_manager_id, true);
+
+  -- Mark the baseline demo cost entries above as approved, then add a few pending/rejected entries
+  if v_has_cost_status then
+    execute $sql$
+      update public.cost_entries
+         set status = 'approved',
+             approved_by = $1,
+             approved_at = coalesce(approved_at, created_at),
+             rejection_reason = null
+       where is_demo = true
+    $sql$ using v_manager_id;
+
+    execute $sql$
+      insert into public.cost_entries (
+        site_id, work_date, category, description, amount, quantity, unit,
+        created_by, status, approved_by, approved_at, rejection_reason, is_demo
+      )
+      values
+        (
+          $1, current_date, 'material',
+          'Level 12 fire-rated shaft doors & hardware delivery',
+          145000, 8, 'nos', $5, 'pending', null, null, null, true
+        ),
+        (
+          $1, current_date - 1, 'equipment',
+          'Ultrasonic pulse velocity concrete scanner hire (3 days)',
+          62000, 3, 'days', $5, 'pending', null, null, null, true
+        ),
+        (
+          $1, current_date - 2, 'material',
+          'Duplicate Batch 14 concrete pump hose surcharge',
+          88000, 1, 'lot', $5, 'rejected', $6, now() - interval '1 day',
+          'Duplicate charge — already covered under Batch 14 RMC supply invoice.', true
+        ),
+        (
+          $2, current_date, 'subcontractor',
+          'Tower B Level 5 facade pull-test remediation anchors',
+          185000, 12, 'nos', $5, 'pending', null, null, null, true
+        ),
+        (
+          $3, current_date, 'material',
+          'Span S4 crash barrier curing compound & form release oil',
+          240000, 1, 'lot', $5, 'pending', null, null, null, true
+        ),
+        (
+          $4, current_date, 'equipment',
+          'Standby dewatering pump motor rewind & float switch kit',
+          74000, 2, 'nos', $5, 'pending', null, null, null, true
+        )
+    $sql$ using v_site_chennai, v_site_bengaluru, v_site_hyderabad, v_site_coimbatore, v_submitter_id, v_manager_id;
+  end if;
 
   -- --------------------------------------------------------------------------
   -- F. ISSUES (6-10 issues per site, open critical issues on Chennai & Bengaluru)

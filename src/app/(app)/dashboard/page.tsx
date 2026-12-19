@@ -31,6 +31,7 @@ import {
   extractSiteName,
   formatInr,
   formatRelativeTime,
+  isApprovedCostEntry,
   ISSUE_SEVERITY_META,
   roundCurrency,
   SITE_STATUS_META,
@@ -120,7 +121,7 @@ async function DashboardContent() {
         )
         .order("created_at", { ascending: false })
         .limit(20),
-      supabase.from("cost_entries").select("site_id, amount"),
+      supabase.from("cost_entries").select("site_id, amount, status"),
     ])
 
   let resolvedSites = (sitesResult.data ?? []) as SiteRecord[]
@@ -147,13 +148,26 @@ async function DashboardContent() {
   const sites = resolvedSites
   const issues = (issuesResult.data ?? []) as IssueRecord[]
   const updates = (updatesResult.data ?? []) as SiteUpdateRecord[]
-  const costRows = (costsResult.data ?? []) as Pick<
+  let rawCostRows = (costsResult.data ?? []) as Pick<
     CostEntryRecord,
-    "site_id" | "amount"
+    "site_id" | "amount" | "status"
   >[]
 
+  if (costsResult.error) {
+    const fallbackCosts = await supabase
+      .from("cost_entries")
+      .select("site_id, amount")
+    if (!fallbackCosts.error) {
+      rawCostRows = (fallbackCosts.data ?? []) as Pick<
+        CostEntryRecord,
+        "site_id" | "amount" | "status"
+      >[]
+    }
+  }
+
   const spentBySite = new Map<string, number>()
-  for (const row of costRows) {
+  for (const row of rawCostRows) {
+    if (!isApprovedCostEntry(row)) continue
     spentBySite.set(
       row.site_id,
       sumRoundedCurrency([

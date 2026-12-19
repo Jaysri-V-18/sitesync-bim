@@ -3,6 +3,7 @@ import {
   COST_CATEGORY_META,
   formatPdfInr,
   formatShortDate,
+  isApprovedCostEntry,
   parseDailyReportData,
   roundCurrency,
   sumRoundedCurrency,
@@ -159,7 +160,9 @@ export async function exportWeeklySiteSummaryPdf({
   const siteUpdates = updates.filter((u) => u.site_id === site.id)
   const siteIssues = issues.filter((i) => i.site_id === site.id)
   const siteTasks = dailyTasks.filter((t) => t.site_id === site.id)
-  const siteCosts = costEntries.filter((c) => c.site_id === site.id)
+  const siteCosts = costEntries.filter(
+    (c) => c.site_id === site.id && isApprovedCostEntry(c)
+  )
 
   const rangeLabel = `${formatShortDate(`${startIso}T00:00:00`)} – ${formatShortDate(`${endIso}T00:00:00`)}`
   doc.setFontSize(9)

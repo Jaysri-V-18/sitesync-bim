@@ -9,6 +9,7 @@ import {
   Building2,
   ChevronDown,
   CircleHelp,
+  ClipboardCheck,
   Compass,
   FileText,
   LayoutDashboard,
@@ -66,6 +67,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Sites", href: "/sites", icon: Building2 },
+  { label: "Approvals", href: "/approvals", icon: ClipboardCheck, managerOnly: true },
   { label: "Team", href: "/team", icon: Users, managerOnly: true },
   { label: "Issues", href: "/issues", icon: AlertTriangle },
   { label: "Reports", href: "/reports", icon: FileText, managerOnly: true },
@@ -95,6 +97,7 @@ function getSectionTitle(pathname: string): string {
 interface SidebarNavProps {
   collapsed?: boolean
   role: "manager" | "engineer" | null
+  pendingApprovalsCount?: number
   onNavigate?: () => void
 }
 
@@ -132,6 +135,7 @@ function BrandMark({ collapsed = false }: { collapsed?: boolean }) {
 function SidebarNav({
   collapsed = false,
   role,
+  pendingApprovalsCount = 0,
   onNavigate,
 }: SidebarNavProps) {
   const pathname = usePathname()
@@ -149,6 +153,10 @@ function SidebarNav({
       {visibleItems.map((item) => {
         const Icon = item.icon
         const active = isActiveRoute(pathname, item.href)
+        const badgeCount =
+          item.href === "/approvals" && pendingApprovalsCount > 0
+            ? pendingApprovalsCount
+            : 0
 
         const linkContent = (
           <Link
@@ -179,7 +187,18 @@ function SidebarNav({
                   : "text-sidebar-foreground/70 group-hover:text-sidebar-accent-foreground"
               )}
             />
-            {!collapsed && <span>{item.label}</span>}
+            {!collapsed && <span className="flex-1">{item.label}</span>}
+            {!collapsed && badgeCount > 0 && (
+              <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-safety px-1.5 text-[11px] font-bold text-safety-foreground tabular-nums">
+                {badgeCount > 99 ? "99+" : badgeCount}
+              </span>
+            )}
+            {collapsed && badgeCount > 0 && (
+              <span
+                aria-label={`${badgeCount} pending approvals`}
+                className="absolute top-1.5 right-2 size-2 rounded-full bg-safety"
+              />
+            )}
           </Link>
         )
 
@@ -188,7 +207,7 @@ function SidebarNav({
             <Tooltip key={item.href}>
               <TooltipTrigger render={linkContent} />
               <TooltipContent side="right" sideOffset={8}>
-                {item.label}
+                {badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label}
               </TooltipContent>
             </Tooltip>
           )
@@ -413,6 +432,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const supabase = React.useMemo(() => createClient(), [])
   const [collapsed, setCollapsed] = React.useState(false)
   const [mobileOpen, setMobileOpen] = React.useState(false)
+  const [pendingApprovalsCount, setPendingApprovalsCount] = React.useState(0)
   const [userSummary, setUserSummary] = React.useState<UserSummary>({
     id: null,
     name: "Account",
@@ -513,6 +533,58 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setMobileOpen(false)
   }, [])
 
+  React.useEffect(() => {
+    if (userSummary.role !== "manager" || !userSummary.id) {
+      return
+    }
+
+    let active = true
+
+    async function loadPendingCount() {
+      const { count, error } = await supabase
+        .from("cost_entries")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending")
+
+      if (!active) return
+      if (!error) {
+        setPendingApprovalsCount(count ?? 0)
+      }
+    }
+
+    void loadPendingCount()
+
+    function onApprovalsUpdated() {
+      void loadPendingCount()
+    }
+    window.addEventListener("sitesync:cost-approvals-updated", onApprovalsUpdated)
+
+    const channel = supabase
+      .channel(`approvals-count-${userSummary.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${userSummary.id}`,
+        },
+        () => {
+          void loadPendingCount()
+        }
+      )
+      .subscribe()
+
+    return () => {
+      active = false
+      window.removeEventListener(
+        "sitesync:cost-approvals-updated",
+        onApprovalsUpdated
+      )
+      void supabase.removeChannel(channel)
+    }
+  }, [supabase, userSummary.id, userSummary.role])
+
   async function handleSignOut() {
     await supabase.auth.signOut()
     router.push("/login")
@@ -534,7 +606,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="flex-1 overflow-y-auto py-4">
           <React.Suspense fallback={<SidebarNavFallback collapsed={collapsed} />}>
-            <SidebarNav collapsed={collapsed} role={userSummary.role} />
+            <SidebarNav
+              collapsed={collapsed}
+              role={userSummary.role}
+              pendingApprovalsCount={pendingApprovalsCount}
+            />
           </React.Suspense>
         </div>
 
@@ -590,6 +666,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <React.Suspense fallback={<SidebarNavFallback />}>
                     <SidebarNav
                       role={userSummary.role}
+                      pendingApprovalsCount={pendingApprovalsCount}
                       onNavigate={() => setMobileOpen(false)}
                     />
                   </React.Suspense>

@@ -1,10 +1,13 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   AlertCircle,
   Check,
+  CheckCircle2,
+  Clock,
   IndianRupee,
   Loader2,
   Pencil,
@@ -13,6 +16,7 @@ import {
   Trash2,
   TrendingUp,
   Wallet,
+  XCircle,
 } from "lucide-react"
 import {
   Bar,
@@ -56,14 +60,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
 import {
   COST_CATEGORY_META,
+  COST_STATUS_META,
   formatInr,
   formatShortDate,
   getTodayIsoDate,
+  isApprovedCostEntry,
   roundCurrency,
   sumRoundedCurrency,
   type CostCategory,
+  type CostEntryStatus,
   type CostEntryWithAuthor,
 } from "@/lib/sitesync"
 import { createClient } from "@/lib/supabase/client"
@@ -146,9 +154,22 @@ export function SiteCostsTab({
   const [categoryFilter, setCategoryFilter] = React.useState<"all" | CostCategory>(
     "all"
   )
+  const [statusFilter, setStatusFilter] = React.useState<"all" | CostEntryStatus>(
+    "all"
+  )
   const [datePreset, setDatePreset] = React.useState<DatePreset>("all")
   const [customFrom, setCustomFrom] = React.useState("")
   const [customTo, setCustomTo] = React.useState("")
+
+  // Manager approval controls
+  const [selectedPendingIds, setSelectedPendingIds] = React.useState<string[]>(
+    []
+  )
+  const [processingIds, setProcessingIds] = React.useState<string[]>([])
+  const [rejectingEntry, setRejectingEntry] =
+    React.useState<CostEntryWithAuthor | null>(null)
+  const [rejectionReason, setRejectionReason] = React.useState("")
+  const [submittingReject, setSubmittingReject] = React.useState(false)
 
   // Edit / Delete cost entry state
   const [editingEntry, setEditingEntry] =
@@ -163,20 +184,37 @@ export function SiteCostsTab({
   const [savingEdit, setSavingEdit] = React.useState(false)
   const [deletingId, setDeletingId] = React.useState<string | null>(null)
 
-  // Summary calculations across all entries for this site
-  const totalSpent = React.useMemo(
-    () => sumRoundedCurrency(costs.map((item) => Number(item.amount || 0))),
+  const approvedCosts = React.useMemo(
+    () => costs.filter(isApprovedCostEntry),
     [costs]
+  )
+  const pendingCosts = React.useMemo(
+    () => costs.filter((item) => item.status === "pending"),
+    [costs]
+  )
+  const pendingTotal = React.useMemo(
+    () =>
+      sumRoundedCurrency(pendingCosts.map((item) => Number(item.amount || 0))),
+    [pendingCosts]
+  )
+
+  // Summary calculations across approved entries only
+  const totalSpent = React.useMemo(
+    () =>
+      sumRoundedCurrency(
+        approvedCosts.map((item) => Number(item.amount || 0))
+      ),
+    [approvedCosts]
   )
 
   const spentToday = React.useMemo(
     () =>
       sumRoundedCurrency(
-        costs
+        approvedCosts
           .filter((item) => item.work_date === todayIso)
           .map((item) => Number(item.amount || 0))
       ),
-    [costs, todayIso]
+    [approvedCosts, todayIso]
   )
 
   const budgetValue = roundCurrency(initialBudget || 0)
@@ -201,8 +239,8 @@ export function SiteCostsTab({
     return { from: "", to: "" }
   }, [datePreset, customFrom, customTo, todayIso])
 
-  const dateFilteredCosts = React.useMemo(() => {
-    return costs.filter((entry) => {
+  const dateFilteredApprovedCosts = React.useMemo(() => {
+    return approvedCosts.filter((entry) => {
       if (effectiveRange.from && entry.work_date < effectiveRange.from) {
         return false
       }
@@ -211,22 +249,38 @@ export function SiteCostsTab({
       }
       return true
     })
-  }, [costs, effectiveRange])
+  }, [approvedCosts, effectiveRange])
 
   const tableFilteredCosts = React.useMemo(() => {
-    if (categoryFilter === "all") return dateFilteredCosts
-    return dateFilteredCosts.filter((entry) => entry.category === categoryFilter)
-  }, [dateFilteredCosts, categoryFilter])
+    return costs.filter((entry) => {
+      if (effectiveRange.from && entry.work_date < effectiveRange.from) {
+        return false
+      }
+      if (effectiveRange.to && entry.work_date > effectiveRange.to) {
+        return false
+      }
+      if (categoryFilter !== "all" && entry.category !== categoryFilter) {
+        return false
+      }
+      const entryStatus: CostEntryStatus = entry.status ?? "approved"
+      if (statusFilter !== "all" && entryStatus !== statusFilter) {
+        return false
+      }
+      return true
+    })
+  }, [costs, effectiveRange, categoryFilter, statusFilter])
 
-  const filteredTableTotal = React.useMemo(
+  const filteredApprovedTotal = React.useMemo(
     () =>
       sumRoundedCurrency(
-        tableFilteredCosts.map((item) => Number(item.amount || 0))
+        tableFilteredCosts
+          .filter(isApprovedCostEntry)
+          .map((item) => Number(item.amount || 0))
       ),
     [tableFilteredCosts]
   )
 
-  // Breakdown by category (donut chart)
+  // Breakdown by category (donut chart - approved costs only)
   const categoryBreakdown = React.useMemo(() => {
     const grouped: Record<CostCategory, number[]> = {
       labour: [],
@@ -235,7 +289,7 @@ export function SiteCostsTab({
       subcontractor: [],
       other: [],
     }
-    for (const item of dateFilteredCosts) {
+    for (const item of dateFilteredApprovedCosts) {
       if (item.category in grouped) {
         grouped[item.category].push(Number(item.amount || 0))
       }
@@ -246,17 +300,17 @@ export function SiteCostsTab({
       value: sumRoundedCurrency(grouped[cat]),
       color: COST_CATEGORY_META[cat].color,
     }))
-  }, [dateFilteredCosts])
+  }, [dateFilteredApprovedCosts])
 
   const nonZeroCategoryBreakdown = React.useMemo(
     () => categoryBreakdown.filter((item) => item.value > 0),
     [categoryBreakdown]
   )
 
-  // Daily cost bar chart & Cumulative cost line chart
+  // Daily cost bar chart & Cumulative cost line chart (approved costs only)
   const dailySeries = React.useMemo(() => {
     const byDay = new Map<string, number[]>()
-    for (const item of dateFilteredCosts) {
+    for (const item of dateFilteredApprovedCosts) {
       const list = byDay.get(item.work_date) ?? []
       list.push(Number(item.amount || 0))
       byDay.set(item.work_date, list)
@@ -281,7 +335,7 @@ export function SiteCostsTab({
       })
     }
     return series
-  }, [dateFilteredCosts])
+  }, [dateFilteredApprovedCosts])
 
   async function handleSaveBudget(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -362,7 +416,12 @@ export function SiteCostsTab({
       setAmount("")
       setQuantity("")
       setUnit("")
-      toast.success(`Cost entry (${formatInr(parsedAmount)}) recorded`)
+      toast.success(
+        isManager
+          ? `Cost entry (${formatInr(parsedAmount)}) recorded & approved`
+          : `Cost entry (${formatInr(parsedAmount)}) submitted for manager approval`
+      )
+      window.dispatchEvent(new Event("sitesync:cost-approvals-updated"))
       router.refresh()
     } catch {
       setFormError("Failed to add cost entry. Please try again.")
@@ -420,8 +479,13 @@ export function SiteCostsTab({
         return
       }
 
-      toast.success("Cost entry updated")
+      toast.success(
+        !isManager && editingEntry.status === "rejected"
+          ? "Cost entry updated and resubmitted for approval"
+          : "Cost entry updated"
+      )
       setEditingEntry(null)
+      window.dispatchEvent(new Event("sitesync:cost-approvals-updated"))
       router.refresh()
     } catch {
       toast.error("Failed to update cost entry.")
@@ -445,11 +509,106 @@ export function SiteCostsTab({
       }
 
       toast.success("Cost entry deleted")
+      window.dispatchEvent(new Event("sitesync:cost-approvals-updated"))
       router.refresh()
     } catch {
       toast.error("Failed to delete cost entry.")
     } finally {
       setDeletingId(null)
+    }
+  }
+
+  function canModifyEntry(entry: CostEntryWithAuthor): boolean {
+    if (isManager) return true
+    if (!canManageCosts || entry.created_by !== currentUserId) return false
+    return entry.status === "pending" || entry.status === "rejected"
+  }
+
+  function togglePendingSelection(entryId: string) {
+    setSelectedPendingIds((prev) =>
+      prev.includes(entryId)
+        ? prev.filter((id) => id !== entryId)
+        : [...prev, entryId]
+    )
+  }
+
+  function toggleSelectAllPending() {
+    if (selectedPendingIds.length === pendingCosts.length) {
+      setSelectedPendingIds([])
+    } else {
+      setSelectedPendingIds(pendingCosts.map((c) => c.id))
+    }
+  }
+
+  async function handleApproveIds(ids: string[]) {
+    if (!isManager || ids.length === 0) return
+    setProcessingIds((prev) => [...prev, ...ids])
+    try {
+      const supabase = createClient()
+      const { error } = await supabase
+        .from("cost_entries")
+        .update({
+          status: "approved",
+          approved_by: currentUserId,
+          approved_at: new Date().toISOString(),
+          rejection_reason: null,
+        })
+        .in("id", ids)
+
+      if (error) {
+        toast.error(error.message)
+        return
+      }
+
+      setSelectedPendingIds((prev) => prev.filter((id) => !ids.includes(id)))
+      toast.success(
+        ids.length === 1
+          ? "Cost entry approved"
+          : `${ids.length} cost entries approved`
+      )
+      window.dispatchEvent(new Event("sitesync:cost-approvals-updated"))
+      router.refresh()
+    } catch {
+      toast.error("Failed to approve cost entries.")
+    } finally {
+      setProcessingIds((prev) => prev.filter((id) => !ids.includes(id)))
+    }
+  }
+
+  async function handleConfirmReject(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!isManager || !rejectingEntry) return
+    setSubmittingReject(true)
+    try {
+      const supabase = createClient()
+      const trimmedReason = rejectionReason.trim() || null
+      const { error } = await supabase
+        .from("cost_entries")
+        .update({
+          status: "rejected",
+          approved_by: currentUserId,
+          approved_at: new Date().toISOString(),
+          rejection_reason: trimmedReason,
+        })
+        .eq("id", rejectingEntry.id)
+
+      if (error) {
+        toast.error(error.message)
+        return
+      }
+
+      setSelectedPendingIds((prev) =>
+        prev.filter((id) => id !== rejectingEntry.id)
+      )
+      toast.success("Cost entry rejected")
+      setRejectingEntry(null)
+      setRejectionReason("")
+      window.dispatchEvent(new Event("sitesync:cost-approvals-updated"))
+      router.refresh()
+    } catch {
+      toast.error("Failed to reject cost entry.")
+    } finally {
+      setSubmittingReject(false)
     }
   }
 
@@ -465,6 +624,165 @@ export function SiteCostsTab({
         </div>
       )}
 
+      {/* Manager Inline Approvals Section (top of Costs tab) */}
+      {isManager && (
+        <Card
+          className={cn(
+            pendingCosts.length > 0
+              ? "border-amber-500/40 bg-amber-500/[0.04]"
+              : "border-border/80"
+          )}
+        >
+          <CardHeader className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-0.5">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Clock className="size-4 text-safety" />
+                <span>Approvals</span>
+                {pendingCosts.length > 0 && (
+                  <Badge className="bg-safety text-safety-foreground">
+                    {pendingCosts.length} pending
+                  </Badge>
+                )}
+              </CardTitle>
+              <CardDescription>
+                {pendingCosts.length > 0
+                  ? `${pendingCosts.length} ${pendingCosts.length === 1 ? "entry" : "entries"} pending approval (${formatInr(pendingTotal)}) — not counted in site totals until approved.`
+                  : "All cost entries on this site have been reviewed."}
+              </CardDescription>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {pendingCosts.length > 0 && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={toggleSelectAllPending}
+                    className="h-8 text-xs"
+                  >
+                    {selectedPendingIds.length === pendingCosts.length
+                      ? "Clear selection"
+                      : "Select all"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={
+                      selectedPendingIds.length === 0 ||
+                      selectedPendingIds.some((id) =>
+                        processingIds.includes(id)
+                      )
+                    }
+                    onClick={() => handleApproveIds(selectedPendingIds)}
+                    className="h-8 gap-1.5 bg-emerald-600 text-xs text-white hover:bg-emerald-700"
+                  >
+                    <CheckCircle2 className="size-3.5" />
+                    <span>
+                      Approve selected ({selectedPendingIds.length})
+                    </span>
+                  </Button>
+                </>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={<Link href="/approvals" />}
+                className="h-8 text-xs"
+              >
+                All approvals
+              </Button>
+            </div>
+          </CardHeader>
+
+          {pendingCosts.length > 0 && (
+            <CardContent className="space-y-2.5 border-t border-border/60 pt-4">
+              {pendingCosts.map((entry) => {
+                const catMeta =
+                  COST_CATEGORY_META[entry.category] ?? COST_CATEGORY_META.other
+                const isSelected = selectedPendingIds.includes(entry.id)
+                const isBusy = processingIds.includes(entry.id)
+
+                return (
+                  <div
+                    key={entry.id}
+                    className="flex flex-col gap-3 rounded-lg border border-border/80 bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex min-w-0 items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        disabled={isBusy}
+                        onChange={() => togglePendingSelection(entry.id)}
+                        aria-label={`Select ${entry.description}`}
+                        className="mt-1 size-4 shrink-0 cursor-pointer accent-safety"
+                      />
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge
+                            variant="outline"
+                            className={catMeta.className}
+                          >
+                            {catMeta.label}
+                          </Badge>
+                          <span className="text-sm font-bold tabular-nums text-foreground">
+                            {formatInr(entry.amount)}
+                          </span>
+                        </div>
+                        <p className="text-sm font-medium text-foreground">
+                          {entry.description}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatShortDate(entry.work_date)} • Submitted by{" "}
+                          <span className="font-medium text-foreground">
+                            {entry.authorName}
+                          </span>
+                          {entry.quantity !== null
+                            ? ` • ${entry.quantity}${entry.unit ? ` ${entry.unit}` : ""}`
+                            : ""}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => handleApproveIds([entry.id])}
+                        className="h-8 gap-1 bg-emerald-600 text-xs text-white hover:bg-emerald-700"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <Check className="size-3.5" />
+                        )}
+                        <span>Approve</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setRejectingEntry(entry)
+                          setRejectionReason("")
+                        }}
+                        className="h-8 gap-1 border-destructive/30 text-xs text-destructive hover:bg-destructive/10"
+                      >
+                        <XCircle className="size-3.5" />
+                        <span>Reject</span>
+                      </Button>
+                    </div>
+                  </div>
+                )
+              })}
+            </CardContent>
+          )}
+        </Card>
+      )}
+
       {/* Summary KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Card>
@@ -477,8 +795,18 @@ export function SiteCostsTab({
               {formatInr(totalSpent)}
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            {costs.length} cost {costs.length === 1 ? "entry" : "entries"}
+          <CardContent className="space-y-0.5 text-xs text-muted-foreground">
+            <div>
+              {approvedCosts.length} approved{" "}
+              {approvedCosts.length === 1 ? "entry" : "entries"}
+            </div>
+            {pendingCosts.length > 0 && (
+              <div className="font-medium text-amber-700 dark:text-amber-400">
+                {pendingCosts.length}{" "}
+                {pendingCosts.length === 1 ? "entry" : "entries"} pending
+                approval ({formatInr(pendingTotal)})
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -947,12 +1275,41 @@ export function SiteCostsTab({
                 </SelectContent>
               </Select>
             </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="cost-status-filter" className="text-xs">
+                Status Filter
+              </Label>
+              <Select
+                value={statusFilter}
+                onValueChange={(val) => {
+                  if (
+                    val === "all" ||
+                    val === "approved" ||
+                    val === "pending" ||
+                    val === "rejected"
+                  ) {
+                    setStatusFilter(val)
+                  }
+                }}
+              >
+                <SelectTrigger id="cost-status-filter" className="h-9 w-full sm:w-44">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="approved">Approved</SelectItem>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="rejected">Rejected</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <div className="text-xs text-muted-foreground">
             Showing <strong className="text-foreground">{tableFilteredCosts.length}</strong>{" "}
-            {tableFilteredCosts.length === 1 ? "entry" : "entries"} • Total:{" "}
-            <strong className="text-foreground">{formatInr(filteredTableTotal)}</strong>
+            {tableFilteredCosts.length === 1 ? "entry" : "entries"} • Approved Total:{" "}
+            <strong className="text-foreground">{formatInr(filteredApprovedTotal)}</strong>
           </div>
         </CardContent>
       </Card>
@@ -1074,17 +1431,25 @@ export function SiteCostsTab({
                   const catMeta =
                     COST_CATEGORY_META[entry.category] ??
                     COST_CATEGORY_META.other
-                  const canModify =
-                    canManageCosts &&
-                    (isManager || entry.created_by === currentUserId)
+                  const entryStatus = entry.status ?? "approved"
+                  const statusMeta = COST_STATUS_META[entryStatus]
+                  const canModify = canModifyEntry(entry)
                   const isDeleting = deletingId === entry.id
 
                   return (
                     <div key={entry.id} className="space-y-2 p-4">
                       <div className="flex items-center justify-between gap-2">
-                        <Badge variant="outline" className={catMeta.className}>
-                          {catMeta.label}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="outline" className={catMeta.className}>
+                            {catMeta.label}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className={statusMeta.className}
+                          >
+                            {statusMeta.label}
+                          </Badge>
+                        </div>
                         <span className="text-sm font-bold tabular-nums text-foreground">
                           {formatInr(entry.amount)}
                         </span>
@@ -1093,6 +1458,12 @@ export function SiteCostsTab({
                       <p className="text-sm font-medium text-foreground">
                         {entry.description}
                       </p>
+
+                      {entryStatus === "rejected" && entry.rejection_reason && (
+                        <p className="rounded-md border border-red-500/25 bg-red-500/5 px-2.5 py-1.5 text-xs text-red-700 dark:text-red-400">
+                          Reason: {entry.rejection_reason}
+                        </p>
+                      )}
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span>
@@ -1138,9 +1509,9 @@ export function SiteCostsTab({
                 })}
 
                 <div className="flex items-center justify-between bg-muted/40 px-4 py-3 text-sm font-bold">
-                  <span>Total (Filtered)</span>
+                  <span>Approved Total (Filtered)</span>
                   <span className="tabular-nums">
-                    {formatInr(filteredTableTotal)}
+                    {formatInr(filteredApprovedTotal)}
                   </span>
                 </div>
               </div>
@@ -1153,6 +1524,7 @@ export function SiteCostsTab({
                       <th className="px-4 py-3">Date</th>
                       <th className="px-4 py-3">Category</th>
                       <th className="px-4 py-3">Description</th>
+                      <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3">Qty / Unit</th>
                       <th className="px-4 py-3">Logged By</th>
                       <th className="px-4 py-3 text-right">Amount</th>
@@ -1164,9 +1536,9 @@ export function SiteCostsTab({
                       const catMeta =
                         COST_CATEGORY_META[entry.category] ??
                         COST_CATEGORY_META.other
-                      const canModify =
-                        canManageCosts &&
-                        (isManager || entry.created_by === currentUserId)
+                      const entryStatus = entry.status ?? "approved"
+                      const statusMeta = COST_STATUS_META[entryStatus]
+                      const canModify = canModifyEntry(entry)
                       const isDeleting = deletingId === entry.id
 
                       return (
@@ -1179,8 +1551,24 @@ export function SiteCostsTab({
                               {catMeta.label}
                             </Badge>
                           </td>
-                          <td className="px-4 py-3 font-medium text-foreground">
-                            {entry.description}
+                          <td className="px-4 py-3">
+                            <p className="font-medium text-foreground">
+                              {entry.description}
+                            </p>
+                            {entryStatus === "rejected" &&
+                              entry.rejection_reason && (
+                                <p className="mt-1 text-xs text-red-700 dark:text-red-400">
+                                  Reason: {entry.rejection_reason}
+                                </p>
+                              )}
+                          </td>
+                          <td className="px-4 py-3">
+                            <Badge
+                              variant="outline"
+                              className={statusMeta.className}
+                            >
+                              {statusMeta.label}
+                            </Badge>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
                             {entry.quantity !== null
@@ -1232,11 +1620,11 @@ export function SiteCostsTab({
                   </tbody>
                   <tfoot>
                     <tr className="border-t-2 border-border bg-muted/40 font-bold text-foreground">
-                      <td colSpan={5} className="px-4 py-3 text-right text-xs uppercase">
-                        Total ({tableFilteredCosts.length} entries)
+                      <td colSpan={6} className="px-4 py-3 text-right text-xs uppercase">
+                        Approved Total ({tableFilteredCosts.filter(isApprovedCostEntry).length} approved entries)
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                        {formatInr(filteredTableTotal)}
+                        {formatInr(filteredApprovedTotal)}
                       </td>
                       <td />
                     </tr>
@@ -1259,7 +1647,9 @@ export function SiteCostsTab({
           <DialogHeader>
             <DialogTitle>Edit Cost Entry</DialogTitle>
             <DialogDescription>
-              Update amount, category, date, or quantities for this entry.
+              {!isManager && editingEntry?.status === "rejected"
+                ? "Update this rejected entry and save to send it back to your manager for approval."
+                : "Update amount, category, date, or quantities for this entry."}
             </DialogDescription>
           </DialogHeader>
 
@@ -1373,6 +1763,69 @@ export function SiteCostsTab({
                   </>
                 ) : (
                   "Save Changes"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reject Cost Entry Dialog (Managers only) */}
+      <Dialog
+        open={Boolean(rejectingEntry)}
+        onOpenChange={(open) => {
+          if (!submittingReject && !open) {
+            setRejectingEntry(null)
+            setRejectionReason("")
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reject Cost Entry</DialogTitle>
+            <DialogDescription>
+              {rejectingEntry
+                ? `Reject "${rejectingEntry.description}" (${formatInr(rejectingEntry.amount)}). You can include an optional reason so the engineer can fix and resubmit it.`
+                : "Provide an optional rejection reason."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleConfirmReject} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="reject-reason">Reason (optional)</Label>
+              <Textarea
+                id="reject-reason"
+                rows={3}
+                placeholder="e.g., Duplicate bill or missing material quantity..."
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+              />
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={submittingReject}
+                onClick={() => {
+                  setRejectingEntry(null)
+                  setRejectionReason("")
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={submittingReject}
+                variant="destructive"
+              >
+                {submittingReject ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    <span>Rejecting...</span>
+                  </>
+                ) : (
+                  "Confirm Reject"
                 )}
               </Button>
             </DialogFooter>

@@ -3,6 +3,7 @@ export type IssueSeverity = "low" | "medium" | "high" | "critical"
 export type IssueStatus = "open" | "in_progress" | "resolved"
 export type SiteUpdateType = "photo" | "report" | "document"
 export type DailyTaskStatus = "completed" | "in_progress"
+export type CostEntryStatus = "pending" | "approved" | "rejected"
 export type CostCategory =
   | "labour"
   | "material"
@@ -152,13 +153,49 @@ export interface CostEntryRecord {
   amount: number
   quantity: number | null
   unit: string | null
+  status?: CostEntryStatus
+  approved_by?: string | null
+  approved_at?: string | null
+  rejection_reason?: string | null
   created_by: string
   created_at: string
+  sites?: { name: string } | { name: string }[] | null
   profiles?: { full_name: string } | { full_name: string }[] | null
 }
 
 export interface CostEntryWithAuthor extends CostEntryRecord {
   authorName: string
+}
+
+export interface CostEntryWithSite extends CostEntryWithAuthor {
+  siteName: string
+}
+
+export const COST_STATUS_META: Record<
+  CostEntryStatus,
+  { label: string; className: string }
+> = {
+  pending: {
+    label: "Pending",
+    className:
+      "border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-300",
+  },
+  approved: {
+    label: "Approved",
+    className:
+      "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  },
+  rejected: {
+    label: "Rejected",
+    className:
+      "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-400",
+  },
+}
+
+export function isApprovedCostEntry(
+  entry: Pick<CostEntryRecord, "status">
+): boolean {
+  return !entry.status || entry.status === "approved"
 }
 
 export const DAILY_TASK_STATUS_META: Record<

@@ -167,7 +167,7 @@ async function SiteDetailContent({
     supabase
       .from("cost_entries")
       .select(
-        "id, site_id, work_date, category, description, amount, quantity, unit, created_by, created_at, profiles(full_name)"
+        "id, site_id, work_date, category, description, amount, quantity, unit, status, approved_by, approved_at, rejection_reason, created_by, created_at, profiles!created_by(full_name)"
       )
       .eq("site_id", siteId)
       .order("work_date", { ascending: false })
@@ -214,12 +214,34 @@ async function SiteDetailContent({
       "Run supabase/daily-work-costs-migration.sql in your Supabase SQL Editor to enable site budgets, daily tasks, and cost tracking."
   }
 
+  let rawCostEntries = (costEntriesResult.data ?? []) as CostEntryRecord[]
+
   if (
     !workCostMigrationNotice &&
     (dailyTasksResult.error || costEntriesResult.error)
   ) {
-    workCostMigrationNotice =
-      "Run supabase/daily-work-costs-migration.sql in your Supabase SQL Editor to enable site budgets, daily tasks, and cost tracking."
+    if (costEntriesResult.error) {
+      const fallbackCosts = await supabase
+        .from("cost_entries")
+        .select(
+          "id, site_id, work_date, category, description, amount, quantity, unit, created_by, created_at, profiles(full_name)"
+        )
+        .eq("site_id", siteId)
+        .order("work_date", { ascending: false })
+        .order("created_at", { ascending: false })
+
+      if (!fallbackCosts.error) {
+        rawCostEntries = (fallbackCosts.data ?? []) as CostEntryRecord[]
+        workCostMigrationNotice =
+          "Run supabase/cost-approval-migration.sql in your Supabase SQL Editor to enable cost entry approvals."
+      } else {
+        workCostMigrationNotice =
+          "Run supabase/daily-work-costs-migration.sql in your Supabase SQL Editor to enable site budgets, daily tasks, and cost tracking."
+      }
+    } else {
+      workCostMigrationNotice =
+        "Run supabase/daily-work-costs-migration.sql in your Supabase SQL Editor to enable site budgets, daily tasks, and cost tracking."
+    }
   }
 
   if (!site) {
@@ -227,7 +249,6 @@ async function SiteDetailContent({
   }
 
   const rawDailyTasks = (dailyTasksResult.data ?? []) as DailyTaskRecord[]
-  const rawCostEntries = (costEntriesResult.data ?? []) as CostEntryRecord[]
 
   const dailyTasksWithAuthor: DailyTaskWithAuthor[] = rawDailyTasks.map(
     (task) => ({
